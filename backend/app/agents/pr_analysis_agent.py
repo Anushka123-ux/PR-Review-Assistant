@@ -1,0 +1,540 @@
+"""
+PR Analysis Agent — LangChain-based Initial Analysis
+
+Uses LangChain + Groq (with Gemini fallback) to produce structured findings.
+The parser is deliberately tolerant of common model output variations, but it
+never fabricates a finding: every accepted finding must resolve to a real file
+in the PR and contain a title and description.
+"""
+
+import hashlib
+import logging
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+
+from app.config import GROQ_API_KEY, GEMINI_API_KEY
+from app.models import Finding, VerificationStatus
+from app.services.llm_runtime import (
+    FINDINGS_MAX_OUTPUT_TOKENS,
+    MAX_ANALYSIS_DIFF_CHARS,
+    call_gemini,
+    call_langchain_groq,
+    extract_json,
+    truncate,
+)
+
+logger = logging.getLogger("pr-assistant.analysis")
+
+
+FINDINGS_SYSTEM_PROMPT = """You are an expert code reviewer analyzing a GitHub Pull Request.
+
+RULES:
+- Report only issues directly visible in the supplied diff.
+- Use file paths exactly as they appear in the CHANGED FILES list.
+- Do not invent file names, line numbers, or code snippets.
+- Maximum 8 findings. Prefer fewer, high-quality findings.
+- Return JSON only, preferably {"findings": [...]}; a bare list is also accepted.
+- Do not place explanatory prose before or after the JSON object or array.
+
+Each finding may use snake_case or camelCase keys:
+{
+  "title": "Short issue title",
+  "description": "Why this is a real problem",
+  "severity": "CRITICAL | HIGH | MEDIUM | LOW",
+  "category": "Bug | Security | Performance | Maintainability | Logic | Other",
+  "file_path": "exact/path/from/changed/files",
+  "line_start": null or integer,
+  "line_end": null or integer,
+  "code_snippet": "exact diff code or null",
+  "suggested_fix": "concrete fix"
+}
+
+If there are no significant issues, return {"findings": []}.
+"""
+
+
+FILE_KEYS = ("file_path", "filePath", "filename", "file", "path")
+TITLE_KEYS = ("title", "name", "issue", "summary")
+DESCRIPTION_KEYS = (
+    "description", "details", "explanation", "why", "body",
+    "message", "problem", "reason",
+)
+SEVERITY_KEYS = ("severity", "level")
+CATEGORY_KEYS = ("category", "type")
+LINE_START_KEYS = ("line_start", "lineStart", "startLine", "line", "line_number")
+LINE_END_KEYS = ("line_end", "lineEnd", "endLine")
+SNIPPET_KEYS = ("code_snippet", "codeSnippet", "snippet", "code")
+FIX_KEYS = ("suggested_fix", "suggestedFix", "fix", "recommendation")
+FINDING_CONTAINER_KEYS = ("findings", "issues", "results", "items", "reviewComments")
+MAX_FINDINGS = 8
+
+STATUS_GENERATED = "generated"
+STATUS_ZERO_FINDINGS = "zero_findings"
+STATUS_PROVIDER_FAILURE = "provider_failure"
+STATUS_MALFORMED_OUTPUT = "malformed_output"
+STATUS_PARSER_REJECTION = "parser_rejection"
+STATUS_SKIPPED = "skipped"
+
+
+@dataclass
+class FindingParseDiagnostics:
+    """Non-secret diagnostics for a single provider's finding payload."""
+    raw_item_count: int = 0
+    skipped_count: int = 0
+    skip_reasons: List[str] = field(default_factory=list)
+    container_found: bool = False
+    empty_container: bool = False
+    status: str = STATUS_PARSER_REJECTION
+
+    def record_skip(self, reason: str) -> None:
+        self.skipped_count += 1
+        if reason not in self.skip_reasons and len(self.skip_reasons) < 5:
+            self.skip_reasons.append(reason)
+
+    def reason_text(self) -> str:
+        return "; ".join(self.skip_reasons) if self.skip_reasons else "unspecified validation failure"
+
+
+@dataclass
+class ProviderFindingAttempt:
+    """Outcome of one configured provider during finding generation."""
+    provider: str
+    status: str
+    findings: List[Finding]
+    diagnostics: FindingParseDiagnostics
+    warning: Optional[str] = None
+
+
+@dataclass
+class FindingGenerationResult:
+    """Outcome of the whole bounded finding-generation attempt."""
+    findings: List[Finding]
+    status: str
+    providers_attempted: List[str]
+    warnings: List[str] = field(default_factory=list)
+    raw_item_count: int = 0
+    skipped_count: int = 0
+    skip_reasons: List[str] = field(default_factory=list)
+
+
+def _build_analysis_prompt(
+    title: str,
+    body: str,
+    author: str,
+    repo_name: str,
+    pr_number: int,
+    commits: List[str],
+    files: List[Dict[str, Any]],
+    diff_text: str,
+    lines_added: int,
+    lines_removed: int,
+) -> str:
+    """Build a bounded prompt for initial PR analysis."""
+    formatted_commits = "\n".join(f"- {truncate(c, 200)}" for c in commits[:30]) or "No commits."
+    formatted_files = "\n".join(
+        f"- {f.get('filename', '')} ({f.get('status', 'modified')}, "
+        f"+{f.get('additions', 0)}/-{f.get('deletions', 0)})"
+        for f in files[:120]
+    ) or "No files."
+
+    return f"""=== PULL REQUEST ===
+Repository: {repo_name}
+PR #{pr_number}: {truncate(title, 300)}
+Author: @{author}
+Changes: {len(files)} files (+{lines_added}/-{lines_removed})
+
+=== PR DESCRIPTION ===
+{truncate(body, 2000) if body and body.strip() else "No description provided."}
+
+=== COMMITS ({len(commits)}) ===
+{truncate(formatted_commits, 1500)}
+
+=== CHANGED FILES ({len(files)}) ===
+{truncate(formatted_files, 4000)}
+
+=== DIFF PATCHES (bounded) ===
+{truncate(diff_text, MAX_ANALYSIS_DIFF_CHARS) if diff_text and diff_text.strip() else "[No diff patches available]"}
+
+Return JSON only, following the schema in the system message."""
+
+
+def _generate_finding_id(file_path: str, title: str, index: int) -> str:
+    """Generate a stable ID from normalized file + title (not output order)."""
+    normalized = f"{str(file_path).strip().lower()}::{str(title).strip().lower()}"
+    return f"F-{hashlib.md5(normalized.encode('utf-8')).hexdigest()[:8].upper()}"
+
+
+def _usable_json(text: str) -> Optional[Any]:
+    """Provider parse callback: accept only JSON object or array."""
+    parsed = extract_json(text)
+    return parsed if isinstance(parsed, (dict, list)) else None
+
+
+def _extract_json(text: str) -> Optional[Dict[str, Any]]:
+    """Backward-compatible helper used by older tests."""
+    parsed = _usable_json(text)
+    if isinstance(parsed, dict):
+        return parsed
+    if isinstance(parsed, list):
+        return {"findings": parsed}
+    return None
+
+
+def _first_value(item: Dict[str, Any], keys: tuple[str, ...]) -> Any:
+    for key in keys:
+        if key in item and item[key] not in (None, ""):
+            return item[key]
+    return None
+
+
+def _normalize_path(path: Any, valid_filenames: List[str]) -> Optional[str]:
+    """Resolve model-provided paths safely to an actual changed file.
+
+    Common presentation wrappers are removed only when the remaining path
+    still resolves to a changed file, so evidence validation stays strict.
+    """
+    if not path:
+        return None
+
+    value = str(path).strip().strip("`\"'")
+    value = re.sub(r":\d+(?:\s*[-–]\s*\d+)?$", "", value).strip()
+    value = re.sub(r"\s+line\s+\d+\s*$", "", value, flags=re.IGNORECASE).strip()
+    value = value.replace("\\", "/")
+    value = re.sub(r"^(?:\./|a/|b/)", "", value)
+    value = value.lstrip("/")
+
+    if not value or ".." in value.split("/"):
+        return None
+
+    normalized_to_original = {
+        str(name).strip().replace("\\", "/"): str(name)
+        for name in valid_filenames
+        if name
+    }
+
+    if value in normalized_to_original:
+        return normalized_to_original[value]
+
+    matches = [
+        original
+        for normalized, original in normalized_to_original.items()
+        if normalized.endswith("/" + value)
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _as_optional_int(value: Any) -> Optional[int]:
+    if value in (None, ""):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if 1 <= number <= 1_000_000 else None
+
+
+def _validate_category(category: Any) -> str:
+    mapping = {
+        "bug": "Bug", "security": "Security", "performance": "Performance",
+        "maintainability": "Maintainability", "logic": "Logic",
+    }
+    value = str(category or "").strip().lower()
+    return mapping.get(value, "Other")
+
+
+def _validate_severity(severity: Any) -> str:
+    value = str(severity or "").strip().upper()
+    return value if value in {"CRITICAL", "HIGH", "MEDIUM", "LOW"} else "MEDIUM"
+
+
+def _raw_finding_items(raw: Any) -> List[Any]:
+    """Return raw candidate items before dict filtering, for diagnostics."""
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, dict):
+        for key in FINDING_CONTAINER_KEYS:
+            value = raw.get(key)
+            if isinstance(value, list):
+                return value
+        # A single finding object is still usable.
+        if any(key in raw for key in TITLE_KEYS):
+            return [raw]
+    return []
+
+
+def _container_state(raw: Any) -> tuple[bool, bool]:
+    """Return ``(container_found, empty_container)`` for a provider payload."""
+    if isinstance(raw, list):
+        return True, len(raw) == 0
+    if isinstance(raw, dict):
+        for key in FINDING_CONTAINER_KEYS:
+            value = raw.get(key)
+            if isinstance(value, list):
+                return True, len(value) == 0
+        if any(key in raw for key in TITLE_KEYS):
+            return True, False
+    return False, False
+
+
+def _finding_items(raw: Any) -> List[Dict[str, Any]]:
+    """Accept a bare array or common container keys, keeping only objects."""
+    return [item for item in _raw_finding_items(raw) if isinstance(item, dict)]
+
+
+def _parse_findings_with_diagnostics(
+    raw: Any,
+    valid_filenames: List[str],
+) -> tuple[List[Finding], FindingParseDiagnostics]:
+    """Parse provider JSON while recording every evidence-validation skip."""
+    diagnostics = FindingParseDiagnostics()
+    diagnostics.container_found, diagnostics.empty_container = _container_state(raw)
+    candidate_items = _raw_finding_items(raw)
+    diagnostics.raw_item_count = len(candidate_items)
+
+    if not candidate_items:
+        if diagnostics.empty_container:
+            diagnostics.status = STATUS_ZERO_FINDINGS
+        else:
+            diagnostics.status = STATUS_MALFORMED_OUTPUT
+            diagnostics.record_skip("no recognized finding list was present")
+            logger.warning("No finding list found in LLM response")
+        return [], diagnostics
+
+    findings: List[Finding] = []
+    seen_ids: set[str] = set()
+
+    for item in candidate_items:
+        if not isinstance(item, dict):
+            diagnostics.record_skip("finding entry was not a JSON object")
+            logger.warning("Skipping finding: entry was not a JSON object")
+            continue
+
+        raw_path = _first_value(item, FILE_KEYS)
+        file_path = _normalize_path(raw_path, valid_filenames)
+        title = str(_first_value(item, TITLE_KEYS) or "").strip()
+        description = str(_first_value(item, DESCRIPTION_KEYS) or "").strip()
+
+        if not file_path:
+            reason = (
+                "file path does not match a changed file"
+                if raw_path else "file path was missing"
+            )
+            diagnostics.record_skip(reason)
+            logger.warning("Skipping finding: %s", reason)
+            continue
+        if not title or not description:
+            reason = "title or description was missing"
+            diagnostics.record_skip(reason)
+            logger.warning("Skipping finding: %s", reason)
+            continue
+
+        finding_id = _generate_finding_id(file_path, title, 0)
+        if finding_id in seen_ids:
+            diagnostics.record_skip("duplicate file path and title")
+            logger.warning("Skipping finding: duplicate file path and title")
+            continue
+        seen_ids.add(finding_id)
+
+        line_start = _as_optional_int(_first_value(item, LINE_START_KEYS))
+        line_end = _as_optional_int(_first_value(item, LINE_END_KEYS))
+        if line_start and line_end and line_end < line_start:
+            line_start, line_end = line_end, line_start
+
+        snippet = _first_value(item, SNIPPET_KEYS)
+        fix = _first_value(item, FIX_KEYS)
+
+        findings.append(Finding(
+            findingId=finding_id,
+            title=title[:300],
+            description=description[:2000],
+            severity=_validate_severity(_first_value(item, SEVERITY_KEYS)),
+            category=_validate_category(_first_value(item, CATEGORY_KEYS)),
+            filePath=file_path,
+            lineStart=line_start,
+            lineEnd=line_end,
+            codeSnippet=str(snippet)[:2000] if snippet else None,
+            suggestedFix=str(fix)[:2000] if fix else None,
+            initialConfidence=None,
+            verificationStatus=VerificationStatus.PENDING,
+            verificationReason=None,
+        ))
+
+        if len(findings) >= MAX_FINDINGS:
+            break
+
+    diagnostics.status = STATUS_GENERATED if findings else STATUS_PARSER_REJECTION
+    if diagnostics.skipped_count:
+        logger.warning(
+            "Skipped %s malformed or unsupported findings: %s",
+            diagnostics.skipped_count,
+            diagnostics.reason_text(),
+        )
+    return findings, diagnostics
+
+
+def _parse_findings_from_json(
+    raw: Any,
+    valid_filenames: List[str],
+) -> List[Finding]:
+    """Backward-compatible parser entry point returning only findings."""
+    findings, diagnostics = _parse_findings_with_diagnostics(raw, valid_filenames)
+    return findings
+
+
+async def _call_finding_provider(
+    provider: str,
+    prompt_text: str,
+) -> Optional[Any]:
+    """Call one configured provider with the existing bounds and budgets."""
+    if provider == "groq":
+        return await call_langchain_groq(
+            FINDINGS_SYSTEM_PROMPT,
+            prompt_text,
+            parse_fn=_usable_json,
+            max_tokens=FINDINGS_MAX_OUTPUT_TOKENS,
+        )
+    return await call_gemini(
+        FINDINGS_SYSTEM_PROMPT,
+        prompt_text,
+        parse_fn=_usable_json,
+        max_tokens=FINDINGS_MAX_OUTPUT_TOKENS,
+    )
+
+
+async def _attempt_findings_provider(
+    provider: str,
+    label: str,
+    prompt_text: str,
+    valid_filenames: List[str],
+) -> ProviderFindingAttempt:
+    raw_result = await _call_finding_provider(provider, prompt_text)
+    empty_diagnostics = FindingParseDiagnostics()
+
+    if raw_result is None:
+        return ProviderFindingAttempt(
+            provider=provider,
+            status=STATUS_PROVIDER_FAILURE,
+            findings=[],
+            diagnostics=empty_diagnostics,
+            warning=f"{label} finding response was unusable or unavailable.",
+        )
+
+    logger.info("Generated raw findings using %s", label)
+    findings, diagnostics = _parse_findings_with_diagnostics(raw_result, valid_filenames)
+    logger.info("Parsed %s valid findings from %s response", len(findings), label)
+
+    if findings:
+        warning = None
+        if diagnostics.skipped_count:
+            warning = (
+                f"{label} returned {len(findings)} valid finding(s) but skipped "
+                f"{diagnostics.skipped_count} item(s): {diagnostics.reason_text()}."
+            )
+        return ProviderFindingAttempt(
+            provider=provider,
+            status=STATUS_GENERATED,
+            findings=findings,
+            diagnostics=diagnostics,
+            warning=warning,
+        )
+
+    status_messages = {
+        STATUS_ZERO_FINDINGS: f"{label} completed successfully with zero findings.",
+        STATUS_MALFORMED_OUTPUT: (
+            f"{label} output was malformed: {diagnostics.reason_text()}."
+        ),
+        STATUS_PARSER_REJECTION: (
+            f"{label} returned {diagnostics.raw_item_count} finding item(s), but none "
+            f"passed evidence validation: {diagnostics.reason_text()}."
+        ),
+    }
+    return ProviderFindingAttempt(
+        provider=provider,
+        status=diagnostics.status,
+        findings=[],
+        diagnostics=diagnostics,
+        warning=status_messages.get(diagnostics.status),
+    )
+
+
+async def generate_findings_with_langchain(
+    title: str,
+    body: str,
+    author: str,
+    repo_name: str,
+    pr_number: int,
+    commits: List[str],
+    files: List[Dict[str, Any]],
+    diff_text: str,
+    lines_added: int,
+    lines_removed: int,
+    with_diagnostics: bool = False,
+) -> Any:
+    """Generate structured findings using bounded Groq then Gemini calls.
+
+    Gemini is now attempted when Groq is unusable or when none of Groq's items
+    survive evidence validation. A valid empty result remains a successful
+    zero-finding outcome. Provider order, retries, and token budgets are
+    unchanged.
+    """
+    prompt_text = _build_analysis_prompt(
+        title, body, author, repo_name, pr_number,
+        commits, files, diff_text, lines_added, lines_removed,
+    )
+    valid_filenames = [f.get("filename", "") for f in files]
+    provider_sequence: list[tuple[str, str, bool]] = [
+        ("groq", "Groq", bool(GROQ_API_KEY)),
+        ("gemini", "Gemini", bool(GEMINI_API_KEY)),
+    ]
+
+    attempts: List[ProviderFindingAttempt] = []
+    for provider, label, enabled in provider_sequence:
+        if not enabled:
+            continue
+        logger.info("Attempting structured finding generation with %s", label)
+        attempt = await _attempt_findings_provider(
+            provider, label, prompt_text, valid_filenames
+        )
+        attempts.append(attempt)
+        if attempt.status in {STATUS_GENERATED, STATUS_ZERO_FINDINGS}:
+            break
+
+    findings = next(
+        (attempt.findings for attempt in attempts if attempt.findings), []
+    )
+    if findings:
+        final_status = STATUS_GENERATED
+    elif any(attempt.status == STATUS_ZERO_FINDINGS for attempt in attempts):
+        final_status = STATUS_ZERO_FINDINGS
+    elif any(attempt.status == STATUS_PARSER_REJECTION for attempt in attempts):
+        final_status = STATUS_PARSER_REJECTION
+    elif any(attempt.status == STATUS_MALFORMED_OUTPUT for attempt in attempts):
+        final_status = STATUS_MALFORMED_OUTPUT
+    elif attempts:
+        final_status = STATUS_PROVIDER_FAILURE
+    else:
+        final_status = STATUS_SKIPPED
+
+    warnings = [attempt.warning for attempt in attempts if attempt.warning]
+    result = FindingGenerationResult(
+        findings=findings,
+        status=final_status,
+        providers_attempted=[attempt.provider for attempt in attempts],
+        warnings=warnings,
+        raw_item_count=sum(attempt.diagnostics.raw_item_count for attempt in attempts),
+        skipped_count=sum(attempt.diagnostics.skipped_count for attempt in attempts),
+        skip_reasons=list(dict.fromkeys(
+            reason
+            for attempt in attempts
+            for reason in attempt.diagnostics.skip_reasons
+        )),
+    )
+
+    if not findings:
+        logger.info(
+            "No structured findings generated (status=%s, providers=%s)",
+            final_status,
+            result.providers_attempted,
+        )
+    return result if with_diagnostics else result.findings

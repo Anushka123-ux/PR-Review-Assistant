@@ -1,0 +1,40 @@
+:root {
+  --color-brand-bg: #0A0908;
+  --color-card-surface: #22333B;
+  --color-muted-accent: #5E503F;
+  --color-body-text: #EAE0D5;
+  --color-accent: #C6AC8F;
+  --color-header-bg: #0A0908;
+  --color-stone: #5E503F;
+  --color-tan: #C6AC8F;
+  --color-linen: #EAE0D5;
+}
+
+/* Material Symbols Outlined Configuration */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+  display: inline-block;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+body {
+  background-color: var(--color-brand-bg);
+  color: var(--color-body-text);
+  font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+/* Custom Selection Highlight */
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-brand-bg);
+}
+
+/* Code styling */
+code, pre, kbd {
+  font-family: 'JetBrains Mono', SFMono-Regular, Consolas, Menlo, monospace;
+}
+
