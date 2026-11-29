@@ -103,6 +103,8 @@ def health_check():
     }
 
 
+PR_ANALYSIS_CACHE: dict[str, PRAnalysisResponse] = {}
+
 @app.post("/api/analyze-pr", response_model=PRAnalysisResponse)
 async def analyze_pr_endpoint(request: PRRequest):
     """
@@ -142,6 +144,11 @@ async def analyze_pr_endpoint(request: PRRequest):
     # Extract SHAs for repository context retrieval
     base_sha = pr.get("base", {}).get("sha", "")
     head_sha = pr.get("head", {}).get("sha", "")
+
+    cache_key = f"{owner}/{repo}#{pr_number}@{head_sha}"
+    if head_sha and cache_key in PR_ANALYSIS_CACHE:
+        logger.info("Returning cached analysis for %s", cache_key)
+        return PR_ANALYSIS_CACHE[cache_key]
 
     # 4. Generate existing AI analysis (Groq / Gemini / Heuristic fallback)
     #    This produces the general PR report (summary, risks, test cases, review comment)
@@ -398,7 +405,10 @@ async def analyze_pr_endpoint(request: PRRequest):
         response_kwargs["uncertainFindings"] = verification_report.get("uncertainFindings")
         response_kwargs["verificationMetrics"] = verification_report.get("verificationMetrics")
 
-    return PRAnalysisResponse(**response_kwargs)
+    result = PRAnalysisResponse(**response_kwargs)
+    if head_sha and analysis_mode != "heuristic":
+        PR_ANALYSIS_CACHE[cache_key] = result
+    return result
 
 
 if __name__ == "__main__":

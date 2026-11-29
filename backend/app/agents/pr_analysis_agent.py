@@ -484,8 +484,8 @@ async def generate_findings_with_langchain(
     )
     valid_filenames = [f.get("filename", "") for f in files]
     provider_sequence: list[tuple[str, str, bool]] = [
-        ("groq", "Groq", bool(GROQ_API_KEY)),
         ("gemini", "Gemini", bool(GEMINI_API_KEY)),
+        ("groq", "Groq", bool(GROQ_API_KEY)),
     ]
 
     attempts: List[ProviderFindingAttempt] = []

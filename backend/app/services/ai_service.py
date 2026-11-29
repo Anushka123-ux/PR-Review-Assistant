@@ -657,17 +657,17 @@ Total Changes: {len(files)} files changed (+{lines_added} additions, -{lines_rem
     raw_analysis = None
     provider_used = "heuristic"
 
-    # Priority 1: Groq (openai/gpt-oss-120b)
-    if GROQ_API_KEY:
-        raw_analysis = await generate_groq_analysis(prompt)
-        if raw_analysis:
-            provider_used = "groq"
-
-    # Priority 2: Gemini (gemini-3.8-flash)
-    if not raw_analysis and GEMINI_API_KEY:
+    # Priority 1: Gemini (gemini-2.5-flash)
+    if GEMINI_API_KEY:
         raw_analysis = await generate_gemini_analysis(prompt)
         if raw_analysis:
             provider_used = "gemini"
+
+    # Priority 2: Groq fallback
+    if not raw_analysis and GROQ_API_KEY:
+        raw_analysis = await generate_groq_analysis(prompt)
+        if raw_analysis:
+            provider_used = "groq"
 
     # Priority 3: Heuristic fallback
     if not raw_analysis:
