@@ -1,9 +1,10 @@
 import { useState } from "react";
+import AxiomTag from "./AxiomTag";
 
 function DiffViewer({ patch }) {
   if (!patch) {
     return (
-      <div className="p-3 bg-[#0A0908] rounded-[4px] font-mono text-[12px] text-[#EAE0D5]/50 italic border border-[#5E503F]/30">
+      <div className="p-4 bg-[#000000] rounded-[2px] font-mono text-[12px] text-[#606060] border border-[#202020]">
         No text diff available (binary file, deletion, or diff omitted).
       </div>
     );
@@ -12,24 +13,27 @@ function DiffViewer({ patch }) {
   const lines = patch.split("\n");
 
   return (
-    <div className="p-2.5 bg-[#0A0908] rounded-[4px] font-mono text-[12px] leading-relaxed overflow-x-auto max-h-[360px] border border-[#5E503F]/40">
+    <div className="p-3 bg-[#000000] rounded-[2px] font-mono text-[12px] leading-[1.6] overflow-x-auto max-h-[420px] border border-[#202020]">
       {lines.map((line, idx) => {
-        let lineStyle = "text-[#EAE0D5]/70";
-        let bgStyle = "";
+        let lineStyle = "text-[#606060]";
+        let bgStyle = "border-l-2 border-l-transparent";
 
         if (line.startsWith("+") && !line.startsWith("+++")) {
-          lineStyle = "text-[#8CA88E]";
-          bgStyle = "bg-[#8CA88E]/10";
+          lineStyle = "text-[#eeeeee]";
+          bgStyle = "bg-[#191919] border-l-2 border-l-[#eeeeee]";
         } else if (line.startsWith("-") && !line.startsWith("---")) {
-          lineStyle = "text-[#D68070]";
-          bgStyle = "bg-[#A34836]/15";
+          lineStyle = "text-[#7e7e7e]";
+          bgStyle = "bg-[#111111] border-l-2 border-l-[#3a3a3a]";
         } else if (line.startsWith("@@")) {
-          lineStyle = "text-[#C6AC8F] font-semibold";
-          bgStyle = "bg-[#C6AC8F]/5";
+          lineStyle = "text-[#b4b4b4] font-bold";
+          bgStyle = "bg-[#111111] border-l-2 border-l-[#505050]";
         }
 
         return (
-          <div key={idx} className={`px-2 py-0.5 whitespace-pre font-mono ${lineStyle} ${bgStyle}`}>
+          <div
+            key={idx}
+            className={`px-2.5 py-0.5 whitespace-pre font-mono ${lineStyle} ${bgStyle}`}
+          >
             {line || " "}
           </div>
         );
@@ -38,7 +42,10 @@ function DiffViewer({ patch }) {
   );
 }
 
-export default function ChangedFilesCard({ changedFiles = [], embedded = false }) {
+export default function ChangedFilesCard({
+  changedFiles = [],
+  embedded = false,
+}) {
   const [expandedFiles, setExpandedFiles] = useState({});
   const safeFiles = Array.isArray(changedFiles) ? changedFiles : [];
   const fileKey = (file, idx) => file?.filename || `file-${idx}`;
@@ -64,8 +71,14 @@ export default function ChangedFilesCard({ changedFiles = [], embedded = false }
 
   if (safeFiles.length === 0) {
     return (
-      <div className={embedded ? "" : "bg-[#22333B] rounded-[6px] p-6 sm:p-7 border border-[#5E503F]/50"}>
-        <p className="text-[13px] text-[#EAE0D5]/60 font-mono">
+      <div
+        className={
+          embedded
+            ? ""
+            : "bg-[#111111] rounded-[2px] p-6 sm:p-8 border border-[#202020]"
+        }
+      >
+        <p className="text-[13px] text-[#606060] font-mono">
           No changed files were available for this diff.
         </p>
       </div>
@@ -73,39 +86,33 @@ export default function ChangedFilesCard({ changedFiles = [], embedded = false }
   }
 
   return (
-    <div className={embedded ? "" : "bg-[#22333B] rounded-[6px] p-6 sm:p-7 border border-[#5E503F]/50"}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 mb-5 border-b border-[#5E503F]/40">
-        {embedded ? (
-          <h3 className="text-[13px] font-semibold text-[#EAE0D5] tracking-wide uppercase font-mono flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#C6AC8F] text-[17px]">
-              data_object
-            </span>
-            Changed Files &amp; Diffs
-          </h3>
-        ) : (
-          <h2 className="text-[15px] font-semibold text-[#EAE0D5] tracking-wide uppercase font-mono flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#C6AC8F] text-[18px]">
-              data_object
-            </span>
-            Changed Files &amp; Diffs
-          </h2>
-        )}
-        <div className="flex items-center gap-3">
-          <span className="text-[12px] font-mono text-[#C6AC8F]/80">
+    <div
+      className={
+        embedded
+          ? "space-y-4"
+          : "bg-[#111111] rounded-[2px] p-6 sm:p-8 border border-[#202020] space-y-5"
+      }
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#202020]">
+        <h3 className="text-[14px] font-bold text-[#eeeeee] uppercase font-mono">
+          Changed Files &amp; Diffs
+        </h3>
+        <div className="flex items-center gap-3 text-[12px] font-mono">
+          <span className="text-[#606060]">
             {safeFiles.length} {safeFiles.length === 1 ? "file" : "files"}
           </span>
-          <span className="text-[#5E503F] text-[12px]">|</span>
+          <span className="text-[#3a3a3a]">|</span>
           <button
             onClick={expandAll}
-            className="text-[12px] font-mono text-[#EAE0D5]/70 hover:text-[#C6AC8F] transition-colors cursor-pointer"
+            className="text-[#b4b4b4] hover:text-[#eeeeee] transition-colors cursor-pointer"
             type="button"
           >
             Expand All
           </button>
-          <span className="text-[#5E503F] text-[12px]">|</span>
+          <span className="text-[#3a3a3a]">|</span>
           <button
             onClick={collapseAll}
-            className="text-[12px] font-mono text-[#EAE0D5]/70 hover:text-[#C6AC8F] transition-colors cursor-pointer"
+            className="text-[#b4b4b4] hover:text-[#eeeeee] transition-colors cursor-pointer"
             type="button"
           >
             Collapse All
@@ -113,7 +120,7 @@ export default function ChangedFilesCard({ changedFiles = [], embedded = false }
         </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {safeFiles.map((file, idx) => {
           const key = fileKey(file, idx);
           const isExpanded = !!expandedFiles[key];
@@ -121,39 +128,40 @@ export default function ChangedFilesCard({ changedFiles = [], embedded = false }
           return (
             <div
               key={key}
-              className="rounded-[4px] bg-[#0A0908]/60 border border-[#5E503F]/40 overflow-hidden transition-colors"
+              className="rounded-[2px] bg-[#191919] border border-[#202020] overflow-hidden"
             >
               {/* File Row Header */}
-              <div
+              <button
+                type="button"
                 onClick={() => toggleExpand(key)}
-                className="p-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#22333B]/60 select-none transition-colors"
+                className="w-full p-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#111111] text-left transition-colors"
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className="material-symbols-outlined text-[16px] text-[#C6AC8F] shrink-0 transition-transform">
-                    {isExpanded ? "expand_more" : "chevron_right"}
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span className="font-mono text-[12px] text-[#b4b4b4] shrink-0">
+                    {isExpanded ? "[-]" : "[+]"}
                   </span>
-                  <span className="font-mono text-[13px] text-[#EAE0D5] truncate">
+                  <span className="font-mono text-[13px] text-[#eeeeee] truncate">
                     {file.filename}
                   </span>
-                  <span className="hidden sm:inline-block px-1.5 py-0.2 rounded-[2px] text-[10px] font-mono uppercase bg-[#22333B] text-[#C6AC8F] border border-[#5E503F]/50 shrink-0">
-                    {file.status || "modified"}
-                  </span>
+                  <AxiomTag
+                    label={file.status || "modified"}
+                    tone="default"
+                    className="hidden sm:inline-flex shrink-0"
+                  />
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 font-mono text-[12px]">
-                  <span className="text-[#8CA88E] font-medium">
-                    +{file.additions || 0}
-                  </span>
-                  <span className="text-[#D68070] font-medium">
-                    -{file.deletions || 0}
-                  </span>
+                  <span className="text-[#eeeeee]">+{file.additions || 0}</span>
+                  <span className="text-[#7e7e7e]">-{file.deletions || 0}</span>
                 </div>
-              </div>
+              </button>
 
               {/* Expanded Diff Viewer */}
               {isExpanded && (
-                <div className="p-2.5 pt-0 border-t border-[#5E503F]/30">
-                  <DiffViewer patch={file.patch} />
+                <div className="p-4 pt-0 border-t border-[#202020]">
+                  <div className="pt-3">
+                    <DiffViewer patch={file.patch} />
+                  </div>
                 </div>
               )}
             </div>
@@ -163,4 +171,3 @@ export default function ChangedFilesCard({ changedFiles = [], embedded = false }
     </div>
   );
 }
-

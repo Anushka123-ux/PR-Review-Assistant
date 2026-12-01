@@ -14,55 +14,69 @@ export default function SummaryCard({
     : ["No summary provided."];
 
   return (
-    <div className={embedded ? "" : "bg-[#22333B] rounded-[6px] p-6 sm:p-7 border border-[#5E503F]/50"}>
+    <div
+      className={
+        embedded
+          ? "space-y-6"
+          : "bg-[#111111] rounded-[2px] p-6 sm:p-8 border border-[#202020] space-y-6"
+      }
+    >
       {!embedded && (
-        <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-[#5E503F]/40">
-          <h2 className="text-[15px] font-semibold text-[#EAE0D5] tracking-wide uppercase font-mono flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#C6AC8F] text-[18px]">
-              subject
-            </span>
+        <div className="flex items-center justify-between pb-3 border-b border-[#202020]">
+          <h2 className="text-[18px] font-normal text-[#eeeeee] font-mono uppercase">
             Summary
           </h2>
-          <span className="text-[12px] font-mono text-[#C6AC8F]/80 uppercase">
+          <span className="text-[12px] font-mono text-[#606060] uppercase">
             {changeType}
           </span>
         </div>
       )}
 
-      {/* Summary bullet points / paragraphs */}
+      {/* Summary bullet points */}
       <div className="space-y-3">
         {summaryList.map((item, index) => (
           <div key={index} className="flex items-start gap-3">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#C6AC8F] shrink-0 mt-2"></span>
-            <p className="text-[15px] text-[#EAE0D5]/90 leading-[1.65] flex-1 font-sans">{item}</p>
+            <span className="text-[#606060] font-mono text-[14px] shrink-0 select-none">
+              &gt;
+            </span>
+            <p className="text-[14px] text-[#eeeeee] leading-[1.71] flex-1 font-mono">
+              {item}
+            </p>
           </div>
         ))}
       </div>
 
-      {/* Stat labels as clean plain text in a compact metadata row */}
-      <div className="mt-6 pt-5 border-t border-[#5E503F]/40 grid grid-cols-2 sm:grid-cols-4 gap-4 text-[13px] font-mono">
+      {/* Compact metadata row */}
+      <div className="pt-5 border-t border-[#202020] grid grid-cols-2 sm:grid-cols-4 gap-4 text-[13px] font-mono">
         <div className="space-y-1">
-          <span className="text-[#C6AC8F]/70 uppercase text-[11px] block">Change Type</span>
-          <span className="text-[#EAE0D5] font-medium">{changeType}</span>
+          <span className="text-[#606060] uppercase text-[12px] block">
+            Change Type
+          </span>
+          <span className="text-[#eeeeee]">{changeType}</span>
         </div>
         <div className="space-y-1">
-          <span className="text-[#C6AC8F]/70 uppercase text-[11px] block">Files Changed</span>
-          <span className="text-[#EAE0D5] font-medium">{filesChanged}</span>
+          <span className="text-[#606060] uppercase text-[12px] block">
+            Files Changed
+          </span>
+          <span className="text-[#eeeeee]">{filesChanged}</span>
         </div>
         <div className="space-y-1">
-          <span className="text-[#C6AC8F]/70 uppercase text-[11px] block">Diff Delta</span>
-          <span className="text-[#EAE0D5] font-medium">
-            <span className="text-[#8CA88E]">+{linesAdded}</span>
-            <span className="text-[#5E503F] mx-1">/</span>
-            <span className="text-[#D68070]">-{linesRemoved}</span>
+          <span className="text-[#606060] uppercase text-[12px] block">
+            Diff Delta
+          </span>
+          <span className="text-[#eeeeee]">
+            <span>+{linesAdded}</span>
+            <span className="text-[#606060] mx-1">/</span>
+            <span className="text-[#b4b4b4]">-{linesRemoved}</span>
           </span>
         </div>
         <div className="space-y-1">
-          <span className="text-[#C6AC8F]/70 uppercase text-[11px] block">Est. Review</span>
-          <span className="text-[#EAE0D5] font-medium">{estimatedReviewTime}</span>
+          <span className="text-[#606060] uppercase text-[12px] block">
+            Est. Review
+          </span>
+          <span className="text-[#eeeeee]">{estimatedReviewTime}</span>
         </div>
       </div>
     </div>
   );
 }
-

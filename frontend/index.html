@@ -4,19 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ReviewPulse AI — Automated PR Intelligence for Engineering Teams</title>
-    <!-- Google Fonts & Material Symbols -->
+    <title>PR-Review-Assistant — Automated PR Intelligence</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-      rel="stylesheet"
-    />
-    <!-- Tailwind CSS with custom palette -->
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script>
       tailwind.config = {
@@ -24,28 +18,29 @@
         theme: {
           extend: {
             colors: {
-              brandBlack: "#0A0908",
-              brandSurface: "#22333B",
-              brandLinen: "#EAE0D5",
-              brandTan: "#C6AC8F",
-              brandStone: "#5E503F",
-              // Semantic aliases
-              brandBg: "#0A0908",
-              cardSurface: "#22333B",
-              bodyText: "#EAE0D5",
-              mutedAccent: "#5E503F",
-              accent: "#C6AC8F",
+              void: "#000000",
+              carbon: "#111111",
+              graphite: "#191919",
+              iron: "#202020",
+              slate: "#3a3a3a",
+              pewter: "#505050",
+              steel: "#606060",
+              ash: "#7e7e7e",
+              fog: "#b4b4b4",
+              chalk: "#d9d9d9",
+              paper: "#eeeeee",
+              ember: "#da5c2c",
             },
             fontFamily: {
-              sans: ["Geist", "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
-              mono: ["JetBrains Mono", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+              mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
+              sans: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Monaco", "Consolas", "monospace"],
             },
           },
         },
       };
     </script>
   </head>
-  <body class="bg-[#0A0908] text-[#EAE0D5] min-h-screen antialiased selection:bg-[#C6AC8F] selection:text-[#0A0908]">
+  <body class="bg-[#000000] text-[#eeeeee] font-mono min-h-screen antialiased selection:bg-[#da5c2c] selection:text-[#eeeeee]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -30,11 +30,11 @@ export default function BackendStatusBadge() {
     switch (status) {
       case "connected":
       case "ready":
-        return "bg-[#8CA88E]"; // muted sage green
+        return "bg-[#eeeeee]";
       case "checking":
-        return "bg-[#C6AC8F]"; // muted tan
+        return "bg-[#7e7e7e]";
       default:
-        return "bg-[#A34836]"; // muted clay/rust
+        return "bg-[#3a3a3a]";
     }
   };
 
@@ -42,19 +42,18 @@ export default function BackendStatusBadge() {
     switch (status) {
       case "connected":
       case "ready":
-        return "API Online";
+        return "[API ONLINE]";
       case "checking":
-        return "Connecting...";
+        return "[CONNECTING]";
       default:
-        return "Backend Unavailable";
+        return "[API OFFLINE]";
     }
   };
 
   return (
-    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-[#22333B]/80 border border-[#5E503F]/50 text-[12px] font-mono text-[#EAE0D5]/90">
+    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#111111] border border-[#202020] text-[12px] font-mono text-[#b4b4b4]">
       <span className={`w-1.5 h-1.5 rounded-full ${getStatusDot()}`}></span>
       <span>{getStatusText()}</span>
     </div>
   );
 }
-

@@ -1,5 +1,42 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import Navbar from "../components/Navbar";
+import BackendStatusBadge from "../components/BackendStatusBadge";
+
+const CHEVRON_ROWS = [
+  "  > > >   > > >   > > >",
+  "    > > >   > > >   > > >",
+  "      > > >   > > >   > > >",
+  "        > > >   > > >   > > >",
+  "          > > >   > > >   > > >",
+  "        > > >   > > >   > > >",
+  "      > > >   > > >   > > >",
+  "    > > >   > > >   > > >",
+  "  > > >   > > >   > > >",
+];
+
+const WORKFLOW_STEPS = [
+  {
+    step: "01",
+    title: "GitHub PR",
+    description: "Target repository pull request reference",
+  },
+  {
+    step: "02",
+    title: "Fetch changes",
+    description: "Extract patch hunks and file manifests",
+  },
+  {
+    step: "03",
+    title: "Analyze diff",
+    description: "Verify findings and assess module impact",
+  },
+  {
+    step: "04",
+    title: "Generate review",
+    description: "Synthesize developer-grade Markdown review",
+  },
+];
 
 export default function LandingPage() {
   const [prUrl, setPrUrl] = useState("");
@@ -22,9 +59,12 @@ export default function LandingPage() {
     }
 
     // Match the backend's strict GitHub PR URL validation.
-    const githubPrRegex = /^(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+(?:\/[^\s?#]*)?(?:\?[^\s#]*)?(?:#\S*)?$/i;
+    const githubPrRegex =
+      /^(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+(?:\/[^\s?#]*)?(?:\?[^\s#]*)?(?:#\S*)?$/i;
     if (!githubPrRegex.test(trimmed)) {
-      setErrorMessage("Please enter a valid GitHub PR URL (e.g., https://github.com/owner/repo/pull/123)");
+      setErrorMessage(
+        "Please enter a valid GitHub PR URL (e.g., https://github.com/owner/repo/pull/123)",
+      );
       return;
     }
 
@@ -40,175 +80,156 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="bg-[#0A0908] text-[#EAE0D5] font-sans min-h-screen flex flex-col justify-between antialiased selection:bg-[#C6AC8F] selection:text-[#0A0908]">
-      {/* Restrained Navbar */}
-      <header className="w-full border-b border-[#5E503F]/40 bg-[#0A0908]">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          {/* Brand Logo / Wordmark */}
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 text-[#EAE0D5] font-medium hover:text-[#C6AC8F] transition-colors"
-          >
-            <div className="w-7 h-7 rounded-[4px] bg-[#22333B] border border-[#5E503F]/60 flex items-center justify-center text-[#C6AC8F]">
-              <span className="material-symbols-outlined text-[17px]">terminal</span>
-            </div>
-            <span className="text-[16px] tracking-tight font-semibold font-mono">
-              ReviewPulse AI
-            </span>
-            <span className="hidden sm:inline-block text-[#5E503F] text-[13px] font-mono">
-              / pr-engine
-            </span>
-          </Link>
+    <div className="bg-[#000000] text-[#eeeeee] font-mono min-h-screen flex flex-col justify-between antialiased selection:bg-[#da5c2c] selection:text-[#eeeeee]">
+      <Navbar />
 
-          {/* Navigation Links */}
-          <nav className="flex items-center gap-6 text-[14px] font-mono">
-            <Link to="/" className="text-[#C6AC8F] font-semibold">
-              Home
-            </Link>
-            <Link to="/report" className="text-[#EAE0D5]/80 hover:text-[#C6AC8F] transition-colors">
-              Dashboard
-            </Link>
-            <Link to="/docs" className="text-[#EAE0D5]/80 hover:text-[#C6AC8F] transition-colors">
-              Docs
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col justify-center items-center px-6 sm:px-10 py-16 sm:py-24 w-full max-w-4xl mx-auto">
-        {/* Section Lead */}
-        <div className="text-center space-y-3 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-[#22333B]/60 border border-[#5E503F]/50 text-[#C6AC8F] text-[12px] font-mono mb-2">
-            <span>PULL REQUEST INTELLIGENCE ENGINE</span>
-          </div>
-          <h1 className="text-[#EAE0D5] text-[28px] sm:text-[34px] font-semibold tracking-tight text-center leading-[1.25]">
-            Analyze a Pull Request
-          </h1>
-          <p className="text-[#EAE0D5]/70 text-[15px] sm:text-[16px] text-center leading-relaxed font-sans">
-            Inspect diff complexity, evaluate security and operational risks, and generate concise code review drafts for any public or private repository.
-          </p>
-        </div>
-
-        {/* Technical Input Container */}
-        <div className="w-full max-w-[640px] mt-10">
-          <form className="w-full" onSubmit={handleSubmit}>
-            <div
-              className={`w-full bg-[#22333B] border rounded-[6px] p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-colors ${
-                errorMessage
-                  ? "border-[#D68070]"
-                  : "border-[#5E503F] focus-within:border-[#C6AC8F]"
-              }`}
-            >
-              {/* GitHub Prefix Icon */}
-              <div className="pl-3 hidden sm:flex items-center text-[#C6AC8F]/80 pointer-events-none">
-                <svg
-                  aria-hidden="true"
-                  className="w-4 h-4 fill-current"
-                  viewBox="0 0 16 16"
-                >
-                  <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path>
-                </svg>
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12">
+        {/* Hero Block */}
+        <section className="bg-[#111111] border border-[#202020] rounded-[2px] p-6 sm:p-10 relative overflow-hidden">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-10">
+            {/* Left-aligned terminal prompt + headline + form */}
+            <div className="flex-1 max-w-[700px] space-y-6 z-10">
+              <div className="space-y-3">
+                <p className="text-[13px] font-mono text-[#b4b4b4]">
+                  <span className="text-[#eeeeee] font-bold">~/</span>{" "}
+                  pr-review-assistant --analyze-pr
+                </p>
+                <h1 className="text-[28px] sm:text-[32px] font-normal text-[#eeeeee] leading-[1.25] tracking-normal">
+                  Analyze a Pull Request
+                </h1>
+                <p className="text-[14px] text-[#b4b4b4] leading-[1.71] max-w-[620px]">
+                  Inspect diff complexity, verify findings against code evidence,
+                  evaluate operational risks, and export concise Markdown code
+                  reviews.
+                </p>
               </div>
 
-              {/* Input Element */}
-              <input
-                id="pr-url-input"
-                type="text"
-                value={prUrl}
-                onChange={(e) => {
-                  setPrUrl(e.target.value);
-                  if (errorMessage) setErrorMessage("");
-                }}
-                placeholder="https://github.com/owner/repo/pull/123"
-                spellCheck="false"
-                autoComplete="off"
-                className="flex-1 bg-transparent border-none text-[#EAE0D5] font-mono text-[14px] placeholder:text-[#EAE0D5]/40 focus:ring-0 focus:outline-none px-3 py-2"
-              />
+              {/* URL Input + Primary CTA */}
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div className="flex-1 flex items-center bg-[#111111] border border-[#3a3a3a] focus-within:border-[#d9d9d9] rounded-[2px] px-3 transition-colors">
+                    <span className="text-[#606060] text-[13px] font-mono mr-2.5 select-none">
+                      &gt;
+                    </span>
+                    <input
+                      id="pr-url-input"
+                      type="text"
+                      value={prUrl}
+                      onChange={(e) => {
+                        setPrUrl(e.target.value);
+                        if (errorMessage) setErrorMessage("");
+                      }}
+                      placeholder="https://github.com/owner/repo/pull/123"
+                      spellCheck="false"
+                      autoComplete="off"
+                      className="w-full bg-transparent border-none text-[#eeeeee] font-mono text-[14px] placeholder:text-[#606060] focus:ring-0 focus:outline-none py-2.5"
+                    />
+                  </div>
 
-              {/* Tan Primary Action Button */}
-              <button
-                id="analyze-btn"
-                type="submit"
-                disabled={isLoading}
-                className="h-[38px] px-5 bg-[#C6AC8F] hover:bg-[#d5bc9f] active:scale-[0.99] text-[#0A0908] font-semibold text-[13px] font-mono rounded-[4px] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                  <button
+                    id="analyze-btn"
+                    type="submit"
+                    disabled={isLoading}
+                    className="px-4 py-2.5 bg-[#da5c2c] hover:bg-[#c55024] text-[#eeeeee] font-bold text-[16px] font-mono rounded-[2px] transition-colors flex items-center justify-center whitespace-nowrap cursor-pointer disabled:opacity-60"
+                  >
+                    {isLoading ? "Fetching..." : "Analyze PR →"}
+                  </button>
+                </div>
+
+                {errorMessage && (
+                  <div className="px-3 py-2 bg-[#191919] border border-[#3a3a3a] rounded-[2px] text-[12px] font-mono text-[#eeeeee]">
+                    <span className="text-[#b4b4b4] mr-2">[ERR]</span>
+                    {errorMessage}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono text-[#606060]">
+                  <span>
+                    Example:{" "}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleFillExample(
+                          "https://github.com/supabase/auth-js/pull/842",
+                        )
+                      }
+                      className="text-[#eeeeee] underline underline-offset-4 hover:text-[#b4b4b4] transition-colors cursor-pointer"
+                    >
+                      supabase/auth-js#842
+                    </button>
+                  </span>
+                  <span className="hidden sm:inline-block text-[#606060]">
+                    [ENTER] submit · [REST] GitHub PR URL
+                  </span>
+                </div>
+
+                {isLoading && (
+                  <div className="px-3 py-2 bg-[#191919] border border-[#202020] rounded-[2px] text-[#b4b4b4] text-[13px] font-mono">
+                    &gt; Fetching PR metadata &amp; unified diff...
+                  </div>
+                )}
+              </form>
+            </div>
+
+            {/* Subtle low-contrast >>> ASCII chevron decoration on the right */}
+            <div
+              aria-hidden="true"
+              className="hidden lg:block select-none pointer-events-none font-mono text-[12px] leading-[1.6] text-[#3a3a3a] whitespace-pre shrink-0 pr-2"
+            >
+              {CHEVRON_ROWS.join("\n")}
+            </div>
+          </div>
+        </section>
+
+        {/* Workflow Sequence */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b border-[#202020] pb-2">
+            <span className="text-[12px] font-mono text-[#606060] uppercase">
+              EXECUTION PIPELINE
+            </span>
+            <span className="text-[12px] font-mono text-[#606060]">
+              4 STAGES
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {WORKFLOW_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="bg-[#111111] border border-[#202020] rounded-[2px] p-6 space-y-2"
               >
-                <span>{isLoading ? "Fetching..." : "Analyze PR"}</span>
-                <span className="material-symbols-outlined text-[16px]">
-                  {isLoading ? "progress_activity" : "arrow_forward"}
+                <span className="text-[12px] font-mono text-[#606060] block">
+                  [{item.step}]
                 </span>
-              </button>
-            </div>
-          </form>
-
-          {/* Validation error */}
-          {errorMessage && (
-            <p className="mt-2.5 px-1 text-[12px] font-mono text-[#D68070]">
-              {errorMessage}
-            </p>
-          )}
-
-          {/* Example helper */}
-          <div className="mt-3 px-1 flex items-center justify-between text-[#5E503F] text-[12px] font-mono">
-            <span>
-              Example:{" "}
-              <button
-                type="button"
-                onClick={() =>
-                  handleFillExample(
-                    "https://github.com/supabase/auth-js/pull/842"
-                  )
-                }
-                className="text-[#C6AC8F] hover:underline underline-offset-2 transition-colors cursor-pointer"
-              >
-                supabase/auth-js#842
-              </button>
-            </span>
-            <span className="hidden sm:inline-block text-[#EAE0D5]/40">
-              Press Enter to run
-            </span>
+                <h2 className="text-[16px] font-mono font-bold text-[#eeeeee]">
+                  {item.title}
+                </h2>
+                <p className="text-[13px] font-mono text-[#b4b4b4] leading-[1.6]">
+                  {item.description}
+                </p>
+              </div>
+            ))}
           </div>
-
-          {/* Loading status notification */}
-          {isLoading && (
-            <div className="mt-4 px-4 py-2.5 rounded-[4px] bg-[#22333B] border border-[#5E503F]/60 text-[#C6AC8F] text-[13px] font-mono flex items-center gap-2.5 justify-center">
-              <span className="material-symbols-outlined text-[16px] animate-spin">
-                progress_activity
-              </span>
-              <span>Fetching PR metadata &amp; diff...</span>
-            </div>
-          )}
-        </div>
-
-        {/* Technical Workflow Sequence (01, 02, 03, 04) */}
-        <div className="mt-20 w-full max-w-3xl pt-10 border-t border-[#5E503F]/40">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="space-y-1">
-              <span className="text-[12px] font-mono text-[#C6AC8F] block font-semibold">01</span>
-              <span className="text-[14px] font-mono text-[#EAE0D5] block">GitHub PR</span>
-              <p className="text-[12px] text-[#EAE0D5]/60 font-sans leading-snug">Target repository pull request reference</p>
-            </div>
-            <div className="space-y-1">
-              <span className="text-[12px] font-mono text-[#C6AC8F] block font-semibold">02</span>
-              <span className="text-[14px] font-mono text-[#EAE0D5] block">Fetch changes</span>
-              <p className="text-[12px] text-[#EAE0D5]/60 font-sans leading-snug">Extract patch hunks and file manifests</p>
-            </div>
-            <div className="space-y-1">
-              <span className="text-[12px] font-mono text-[#C6AC8F] block font-semibold">03</span>
-              <span className="text-[14px] font-mono text-[#EAE0D5] block">Analyze diff</span>
-              <p className="text-[12px] text-[#EAE0D5]/60 font-sans leading-snug">Assess risks and module impact</p>
-            </div>
-            <div className="space-y-1">
-              <span className="text-[12px] font-mono text-[#C6AC8F] block font-semibold">04</span>
-              <span className="text-[14px] font-mono text-[#EAE0D5] block">Generate review</span>
-              <p className="text-[12px] text-[#EAE0D5]/60 font-sans leading-snug">Synthesize human-grade review comment</p>
-            </div>
-          </div>
-        </div>
+        </section>
       </main>
 
-
+      <footer className="w-full bg-[#000000] border-t border-[#202020] py-6">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] font-mono text-[#606060]">
+          <div className="flex items-center gap-3">
+            <span className="text-[#eeeeee] font-bold">PR-Review-Assistant</span>
+            <span>·</span>
+            <BackendStatusBadge />
+          </div>
+          <div className="flex items-center gap-5 text-[#b4b4b4]">
+            <Link to="/report" className="hover:text-[#eeeeee] transition-colors">
+              Dashboard
+            </Link>
+            <Link to="/docs" className="hover:text-[#eeeeee] transition-colors">
+              Docs
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
-

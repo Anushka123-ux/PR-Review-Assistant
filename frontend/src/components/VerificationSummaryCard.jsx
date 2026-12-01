@@ -1,15 +1,16 @@
+import AxiomTag from "./AxiomTag";
+
 export default function VerificationSummaryCard({
-  metrics,
+  metrics = {},
   analysisMode,
   verificationStatus,
 }) {
-  if (!metrics) return null;
-
+  const safeMetrics = metrics && typeof metrics === "object" ? metrics : {};
   const {
     verifiedCount = 0,
     refutedCount = 0,
     uncertainCount = 0,
-  } = metrics;
+  } = safeMetrics;
 
   const statusLabels = {
     complete: "Verification complete",
@@ -19,30 +20,46 @@ export default function VerificationSummaryCard({
     no_findings: "No findings to verify",
   };
 
-  const statusText = statusLabels[verificationStatus] || verificationStatus || "Verification unavailable";
+  const statusText =
+    statusLabels[verificationStatus] ||
+    verificationStatus ||
+    "Verification unavailable";
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-mono text-[#EAE0D5]/70">{statusText}</p>
+        <p className="text-[13px] font-mono text-[#b4b4b4]">{statusText}</p>
         {analysisMode && (
-          <span className="text-[10px] font-mono uppercase text-[#C6AC8F]/80 border border-[#5E503F]/50 px-2 py-0.5 rounded-[2px]">
-            {analysisMode.replaceAll("_", " ")}
-          </span>
+          <AxiomTag
+            label={analysisMode.replaceAll("_", " ")}
+            tone="default"
+          />
         )}
       </div>
-      <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="p-3 rounded-[4px] bg-[#8CA88E]/10 border border-[#8CA88E]/25">
-          <span className="text-[20px] font-bold text-[#8CA88E] font-mono block">{verifiedCount}</span>
-          <span className="text-[10px] font-mono text-[#8CA88E]/80 uppercase">Verified</span>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+        <div className="p-6 rounded-[2px] bg-[#191919] border border-[#202020]">
+          <span className="text-[24px] font-bold text-[#eeeeee] font-mono block">
+            {verifiedCount}
+          </span>
+          <span className="text-[12px] font-mono text-[#606060] uppercase">
+            [VERIFIED]
+          </span>
         </div>
-        <div className="p-3 rounded-[4px] bg-[#D68070]/10 border border-[#D68070]/25">
-          <span className="text-[20px] font-bold text-[#D68070] font-mono block">{refutedCount}</span>
-          <span className="text-[10px] font-mono text-[#D68070]/80 uppercase">Refuted</span>
+        <div className="p-6 rounded-[2px] bg-[#191919] border border-[#202020]">
+          <span className="text-[24px] font-bold text-[#b4b4b4] font-mono block">
+            {refutedCount}
+          </span>
+          <span className="text-[12px] font-mono text-[#606060] uppercase">
+            [REFUTED]
+          </span>
         </div>
-        <div className="p-3 rounded-[4px] bg-[#C6AC8F]/10 border border-[#C6AC8F]/25">
-          <span className="text-[20px] font-bold text-[#C6AC8F] font-mono block">{uncertainCount}</span>
-          <span className="text-[10px] font-mono text-[#C6AC8F]/80 uppercase">Uncertain</span>
+        <div className="p-6 rounded-[2px] bg-[#191919] border border-[#202020]">
+          <span className="text-[24px] font-bold text-[#b4b4b4] font-mono block">
+            {uncertainCount}
+          </span>
+          <span className="text-[12px] font-mono text-[#606060] uppercase">
+            [UNCERTAIN]
+          </span>
         </div>
       </div>
     </div>

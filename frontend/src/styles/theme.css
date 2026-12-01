@@ -1,40 +1,68 @@
 :root {
-  --color-brand-bg: #0A0908;
-  --color-card-surface: #22333B;
-  --color-muted-accent: #5E503F;
-  --color-body-text: #EAE0D5;
-  --color-accent: #C6AC8F;
-  --color-header-bg: #0A0908;
-  --color-stone: #5E503F;
-  --color-tan: #C6AC8F;
-  --color-linen: #EAE0D5;
-}
+  /* Colors */
+  --color-void: #000000;
+  --color-carbon: #111111;
+  --color-graphite: #191919;
+  --color-iron: #202020;
+  --color-slate: #3a3a3a;
+  --color-pewter: #505050;
+  --color-steel: #606060;
+  --color-ash: #7e7e7e;
+  --color-fog: #b4b4b4;
+  --color-chalk: #d9d9d9;
+  --color-paper: #eeeeee;
+  --color-ember: #da5c2c;
 
-/* Material Symbols Outlined Configuration */
-.material-symbols-outlined {
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
-  display: inline-block;
-  vertical-align: middle;
-  line-height: 1;
+  /* Typography — Font Families */
+  --font-berkeleymono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Typography — Scale */
+  --text-caption: 12px;
+  --leading-caption: 1.5;
+  --text-body: 14px;
+  --leading-body: 1.71;
+  --text-heading-sm: 18px;
+  --leading-heading-sm: 1.56;
+  --text-heading: 20px;
+  --leading-heading: 1.4;
+  --text-heading-lg: 24px;
+  --leading-heading-lg: 1.33;
+  --text-display: 32px;
+  --leading-display: 1.25;
+
+  /* Spacing & Layout */
+  --spacing-unit: 8px;
+  --page-max-width: 1200px;
+  --section-gap: 40px;
+  --card-padding: 32px;
+  --element-gap: 16px;
+
+  /* Border Radius */
+  --radius-sm: 2px;
+  --radius-full: 9999px;
+
+  /* Surfaces */
+  --surface-void: #000000;
+  --surface-carbon: #111111;
+  --surface-graphite: #191919;
+  --surface-iron: #202020;
 }
 
 body {
-  background-color: var(--color-brand-bg);
-  color: var(--color-body-text);
-  font-family: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--color-void);
+  color: var(--color-paper);
+  font-family: var(--font-mono);
   margin: 0;
   padding: 0;
   min-height: 100vh;
 }
 
-/* Custom Selection Highlight */
 ::selection {
-  background-color: var(--color-accent);
-  color: var(--color-brand-bg);
+  background-color: var(--color-ember);
+  color: var(--color-paper);
 }
 
-/* Code styling */
 code, pre, kbd {
-  font-family: 'JetBrains Mono', SFMono-Regular, Consolas, Menlo, monospace;
+  font-family: var(--font-mono);
 }
-

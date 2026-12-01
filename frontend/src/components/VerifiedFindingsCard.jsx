@@ -1,22 +1,11 @@
 import { useState } from "react";
+import AxiomTag from "./AxiomTag";
 
-const severityColors = {
-  CRITICAL: "text-[#FF6B6B] bg-[#FF6B6B]/15 border-[#FF6B6B]/40",
-  HIGH: "text-[#D68070] bg-[#A34836]/20 border-[#A34836]/40",
-  MEDIUM: "text-[#C6AC8F] bg-[#C6AC8F]/15 border-[#C6AC8F]/35",
-  LOW: "text-[#EAE0D5]/80 bg-[#5E503F]/25 border-[#5E503F]/50",
-};
-
-const categoryIcons = {
-  Bug: "bug_report",
-  Security: "shield",
-  Performance: "speed",
-  Maintainability: "build",
-  Logic: "psychology",
-  Other: "info",
-};
-
-export default function VerifiedFindingsCard({ findings = [], verificationStatus, embedded = false }) {
+export default function VerifiedFindingsCard({
+  findings = [],
+  verificationStatus,
+  embedded = false,
+}) {
   const [expandedItems, setExpandedItems] = useState({});
 
   const safeFindings = Array.isArray(findings) ? findings : [];
@@ -27,23 +16,24 @@ export default function VerifiedFindingsCard({ findings = [], verificationStatus
 
   if (safeFindings.length === 0) {
     return (
-      <div className={embedded ? "" : "bg-[#22333B] rounded-[6px] p-6 sm:p-7 border border-[#5E503F]/50"}>
-        {embedded && (
-          <h3 className="text-[13px] font-semibold text-[#EAE0D5] tracking-wide uppercase font-mono flex items-center gap-2 mb-3">
-            <span className="material-symbols-outlined text-[#8CA88E] text-[17px]">
-              verified
-            </span>
+      <div
+        className={
+          embedded
+            ? "space-y-4"
+            : "bg-[#111111] rounded-[2px] p-6 sm:p-8 border border-[#202020] space-y-4"
+        }
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-[#202020]">
+          <h3 className="text-[14px] font-bold text-[#eeeeee] uppercase font-mono">
             Supported Findings
           </h3>
-        )}
-        <div className="flex items-center gap-2.5 p-4 rounded-[4px] bg-[#0A0908]/40 border border-[#5E503F]/30">
-          <span className="material-symbols-outlined text-[#8CA88E] text-[20px]">
-            check_circle
-          </span>
-          <p className="text-[14px] text-[#C6AC8F] font-mono">
+          <AxiomTag label="0 CONFIRMED" tone="low" />
+        </div>
+        <div className="p-6 sm:p-8 rounded-[2px] bg-[#191919] border border-[#202020] border-l-2 border-l-[#da5c2c]">
+          <p className="text-[14px] text-[#b4b4b4] font-mono leading-[1.71]">
             {verificationStatus === "complete"
-              ? "No verified code issues found."
-              : "No verified findings are available yet. Verification may be incomplete or still require manual review."}
+              ? "[OK] No verified code issues found."
+              : "[INFO] No verified findings are available yet. Verification may be incomplete or still require manual review."}
           </p>
         </div>
       </div>
@@ -51,75 +41,58 @@ export default function VerifiedFindingsCard({ findings = [], verificationStatus
   }
 
   return (
-    <div className={embedded ? "" : "bg-[#22333B] rounded-[6px] p-6 sm:p-7 border border-[#5E503F]/50"}>
-      <div className="flex items-center justify-between pb-3.5 mb-5 border-b border-[#5E503F]/40">
-        {embedded ? (
-          <h3 className="text-[13px] font-semibold text-[#EAE0D5] tracking-wide uppercase font-mono flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#8CA88E] text-[17px]">
-              verified
-            </span>
-            Supported Findings
-          </h3>
-        ) : (
-          <h2 className="text-[15px] font-semibold text-[#EAE0D5] tracking-wide uppercase font-mono flex items-center gap-2">
-            <span className="material-symbols-outlined text-[#8CA88E] text-[18px]">
-              verified
-            </span>
-            Verified Findings
-          </h2>
-        )}
-        <span className="text-[12px] font-mono text-[#8CA88E]">
+    <div
+      className={
+        embedded
+          ? "space-y-4"
+          : "bg-[#111111] rounded-[2px] p-6 sm:p-8 border border-[#202020] space-y-5"
+      }
+    >
+      <div className="flex items-center justify-between pb-3 border-b border-[#202020]">
+        <h3 className="text-[14px] font-bold text-[#eeeeee] uppercase font-mono">
+          {embedded ? "Supported Findings" : "Verified Findings"}
+        </h3>
+        <span className="text-[12px] font-mono text-[#b4b4b4]">
           {safeFindings.length} confirmed
         </span>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         {safeFindings.map((finding, idx) => {
           const findingKey = finding?.findingId || `finding-${idx}`;
           const isExpanded = !!expandedItems[findingKey];
           const severity = (finding.severity || "MEDIUM").toUpperCase();
-          const category = finding.category || "Other";
-          const badgeClass = severityColors[severity] || severityColors.MEDIUM;
-          const icon = categoryIcons[category] || "info";
+          const category = (finding.category || "Other").toUpperCase();
 
           return (
             <div
               key={findingKey}
-              className="rounded-[4px] bg-[#0A0908]/50 border border-[#5E503F]/40 overflow-hidden transition-colors hover:border-[#5E503F]/70"
+              className="rounded-[2px] bg-[#191919] border border-[#202020] border-l-2 border-l-[#da5c2c] overflow-hidden"
             >
               {/* Finding Header */}
-              <div
+              <button
+                type="button"
                 onClick={() => toggleExpand(findingKey)}
-                className="p-3.5 flex items-start gap-3 cursor-pointer select-none"
+                className="w-full p-6 sm:p-7 flex items-start gap-3 cursor-pointer text-left hover:bg-[#111111]/40 transition-colors"
               >
-                <span className="material-symbols-outlined text-[16px] text-[#C6AC8F] shrink-0 mt-0.5">
-                  {isExpanded ? "expand_more" : "chevron_right"}
+                <span className="font-mono text-[12px] text-[#b4b4b4] shrink-0 mt-1">
+                  {isExpanded ? "[-]" : "[+]"}
                 </span>
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-[2px] text-[10px] font-mono uppercase font-semibold border ${badgeClass}`}
-                    >
-                      {severity}
-                    </span>
-                    <span className="text-[11px] font-mono text-[#C6AC8F] flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[14px]">
-                        {icon}
-                      </span>
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AxiomTag label={severity} level={severity} />
+                    <AxiomTag label="VERIFIED" tone="verified" />
+                    <span className="text-[12px] font-mono text-[#606060] uppercase">
                       {category}
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-[2px] text-[10px] font-mono bg-[#8CA88E]/15 text-[#8CA88E] border border-[#8CA88E]/30">
-                      <span className="w-1 h-1 rounded-full bg-[#8CA88E]"></span>
-                      VERIFIED
                     </span>
                   </div>
 
-                  <h3 className="text-[14px] font-semibold text-[#EAE0D5] font-mono leading-snug">
+                  <h4 className="text-[18px] font-normal text-[#eeeeee] font-mono leading-[1.4]">
                     {finding.title}
-                  </h3>
+                  </h4>
 
-                  <p className="text-[12px] font-mono text-[#EAE0D5]/60 mt-1 truncate">
+                  <p className="text-[12px] font-mono text-[#606060] truncate">
                     {finding.filePath}
                     {finding.lineStart && (
                       <span>
@@ -131,48 +104,48 @@ export default function VerifiedFindingsCard({ findings = [], verificationStatus
                     )}
                   </p>
                 </div>
-              </div>
+              </button>
 
               {/* Expanded Detail */}
               {isExpanded && (
-                <div className="px-4 pb-4 pt-0 border-t border-[#5E503F]/30 space-y-3">
-                  <div className="mt-3">
-                    <span className="text-[11px] font-mono text-[#C6AC8F]/70 uppercase block mb-1">
+                <div className="px-6 sm:px-7 pb-6 sm:pb-7 pt-4 border-t border-[#202020] space-y-4">
+                  <div className="space-y-1.5">
+                    <span className="text-[12px] font-mono text-[#606060] uppercase block">
                       Description
                     </span>
-                    <p className="text-[13px] text-[#EAE0D5]/90 leading-relaxed font-sans">
+                    <p className="text-[14px] text-[#b4b4b4] leading-[1.71] font-mono">
                       {finding.description}
                     </p>
                   </div>
 
                   {finding.codeSnippet && (
-                    <div>
-                      <span className="text-[11px] font-mono text-[#C6AC8F]/70 uppercase block mb-1">
+                    <div className="space-y-1.5">
+                      <span className="text-[12px] font-mono text-[#606060] uppercase block">
                         Code
                       </span>
-                      <pre className="p-2.5 rounded-[4px] bg-[#0A0908] border border-[#5E503F]/40 font-mono text-[12px] text-[#C6AC8F] overflow-x-auto max-h-[200px]">
+                      <pre className="p-4 rounded-[2px] bg-[#000000] border border-[#202020] font-mono text-[12px] text-[#eeeeee] overflow-x-auto max-h-[220px] leading-[1.6]">
                         <code>{finding.codeSnippet}</code>
                       </pre>
                     </div>
                   )}
 
                   {finding.suggestedFix && (
-                    <div>
-                      <span className="text-[11px] font-mono text-[#C6AC8F]/70 uppercase block mb-1">
+                    <div className="space-y-1.5">
+                      <span className="text-[12px] font-mono text-[#606060] uppercase block">
                         Suggested Fix
                       </span>
-                      <p className="text-[13px] text-[#8CA88E] leading-relaxed font-sans">
+                      <p className="text-[14px] text-[#eeeeee] leading-[1.71] font-mono">
                         {finding.suggestedFix}
                       </p>
                     </div>
                   )}
 
                   {finding.verificationReason && (
-                    <div>
-                      <span className="text-[11px] font-mono text-[#C6AC8F]/70 uppercase block mb-1">
+                    <div className="p-4 rounded-[2px] bg-[#111111] border border-[#202020] space-y-1">
+                      <span className="text-[12px] font-mono text-[#606060] uppercase block">
                         Verification Evidence
                       </span>
-                      <p className="text-[12px] text-[#EAE0D5]/70 leading-relaxed font-mono italic">
+                      <p className="text-[13px] text-[#b4b4b4] leading-[1.6] font-mono">
                         {finding.verificationReason}
                       </p>
                     </div>
