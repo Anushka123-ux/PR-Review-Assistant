@@ -1,6 +1,7 @@
-const API_BASE_URL =
+const API_BASE_URL = (
   (import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
-  "http://127.0.0.1:8000";
+  "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 const DEFAULT_TIMEOUT_MS = 90000;
 const HEALTH_TIMEOUT_MS = 5000;

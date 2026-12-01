@@ -1,0 +1,25 @@
+# Environment variables (secrets)
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
+

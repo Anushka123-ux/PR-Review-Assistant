@@ -13,6 +13,7 @@ Flow:
   5. Combine everything into the response (backward-compatible + new fields)
 """
 
+import os
 import sys
 import logging
 from contextlib import asynccontextmanager
@@ -73,10 +74,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Enable CORS for frontend clients
+# Enable CORS for local dev, configured ALLOWED_ORIGINS, and Render deployments
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+extra_allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+allowed_origins = list(dict.fromkeys([*DEFAULT_ALLOWED_ORIGINS, *extra_allowed_origins]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"https://.*\.onrender\.com",
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

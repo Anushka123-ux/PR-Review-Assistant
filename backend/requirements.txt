@@ -1,11 +1,14 @@
 fastapi
 uvicorn
+pydantic
 httpx
+requests
 python-dotenv
 google-genai
-pydantic
+langchain>=0.3.0
 langchain-core>=0.3.0
 langchain-groq>=0.2.0
 langgraph>=0.2.0
+typing-extensions
 pytest
 pytest-asyncio
