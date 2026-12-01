@@ -14,7 +14,7 @@ from app.services.report_service import build_verification_report
 def test_configured_model_names():
     """Verify retired models were replaced with the required supported models."""
     assert config.GROQ_MODEL == "openai/gpt-oss-120b"
-    assert config.GEMINI_MODEL == "gemini-3.8-flash"
+    assert config.GEMINI_MODEL == "gemini-3.5-flash-lite"
 
 
 def test_redact_secrets_masks_configured_keys(monkeypatch):

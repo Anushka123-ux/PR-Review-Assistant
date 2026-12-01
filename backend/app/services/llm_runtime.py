@@ -35,8 +35,8 @@ LLM_BACKOFF_BASE_SECONDS = 0.5
 LLM_MAX_BACKOFF_SECONDS = 2.0
 MAX_RATE_LIMIT_WAIT_SECONDS = 15.0
 
-GROQ_MAX_OUTPUT_TOKENS = 900
-FINDINGS_MAX_OUTPUT_TOKENS = 1200
+GROQ_MAX_OUTPUT_TOKENS = 3000
+FINDINGS_MAX_OUTPUT_TOKENS = 3000
 # Reasoning models spend output tokens on hidden reasoning before emitting the
 # JSON verdict. 350 tokens produced empty output; 2048 tokens fixed that but
 # reserved too much TPM (the live Groq 429 requested 2881 tokens). 1024 keeps
@@ -275,6 +275,7 @@ async def call_groq_rest(
         "response_format": {"type": "json_object"},
         "temperature": 0.2,
         "max_tokens": max_tokens,
+        "reasoning_effort": "low",
     }
 
     for attempt in range(LLM_MAX_ATTEMPTS):
@@ -358,6 +359,7 @@ async def call_langchain_groq(
                 timeout=LLM_TIMEOUT_SECONDS,
                 max_retries=0,
                 max_tokens=max_tokens,
+                reasoning_effort="low",
             )
             response = await asyncio.wait_for(
                 llm.ainvoke([

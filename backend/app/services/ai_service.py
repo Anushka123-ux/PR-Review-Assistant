@@ -622,8 +622,8 @@ async def analyze_pr_with_ai(
 ) -> Dict[str, Any]:
     """
     Orchestrates comprehensive AI analysis:
-    1. Try Groq (openai/gpt-oss-120b) if configured.
-    2. Try Gemini (gemini-3.8-flash) if configured.
+    1. Try Gemini (gemini-3.5-flash-lite) if configured.
+    2. Try Groq (openai/gpt-oss-120b) if configured.
     3. Fallback to heuristic analysis if keys are missing or requests fail.
     4. Normalize response to ensure strictly valid structure.
     """
@@ -657,7 +657,7 @@ Total Changes: {len(files)} files changed (+{lines_added} additions, -{lines_rem
     raw_analysis = None
     provider_used = "heuristic"
 
-    # Priority 1: Gemini (gemini-2.5-flash)
+    # Priority 1: Gemini (gemini-3.5-flash-lite)
     if GEMINI_API_KEY:
         raw_analysis = await generate_gemini_analysis(prompt)
         if raw_analysis:

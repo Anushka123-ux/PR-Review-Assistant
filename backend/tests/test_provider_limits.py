@@ -71,6 +71,8 @@ async def test_groq_retries_only_retryable_status(monkeypatch):
     assert result == {"ok": True}
     assert len(captured) == 2
     assert captured[0]["max_tokens"] == llm_runtime.GROQ_MAX_OUTPUT_TOKENS
+    assert captured[0]["max_tokens"] == 3000
+    assert captured[0]["reasoning_effort"] == "low"
     assert captured[0]["model"] == llm_runtime.GROQ_MODEL
 
 
@@ -363,6 +365,8 @@ async def test_groq_langchain_honors_retry_after_then_succeeds(monkeypatch):
 
     assert result == {"ok": True}
     assert len(attempts) == 2
+    assert attempts[0]["max_tokens"] == 3000
+    assert attempts[0]["reasoning_effort"] == "low"
     assert waits == [9.0]
 
 
