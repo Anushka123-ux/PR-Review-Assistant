@@ -69,6 +69,8 @@ test("verification status always renders metric boxes with camelCase/snake_case 
   assert.match(verificationCard, /\[VERIFIED\]/);
   assert.match(verificationCard, /\[REFUTED\]/);
   assert.match(verificationCard, /\[UNCERTAIN\]/);
+  assert.match(verificationCard, /totalFindings === 0/);
+  assert.match(verificationCard, /"NO FINDINGS"/);
 });
 
 test("branding uses PR-Review-Assistant and removes Integrations route and nav link", () => {

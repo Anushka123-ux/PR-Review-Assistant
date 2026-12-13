@@ -171,7 +171,7 @@ Changes: {len(files)} files (+{lines_added}/-{lines_removed})
 === DIFF PATCHES (bounded) ===
 {truncate(diff_text, MAX_ANALYSIS_DIFF_CHARS) if diff_text and diff_text.strip() else "[No diff patches available]"}
 
-Conduct a thorough senior-level review of the diff above. If there are meaningful code changes, return 2-5 concrete findings with exact file_path, line_start, and verbatim code_snippet from the diff; return {"findings": []} only for trivial docs/typo-only updates. Return JSON only, following the schema in the system message."""
+Conduct a thorough senior-level review of the diff above. If there are meaningful code changes, return 2-5 concrete findings with exact file_path, line_start, and verbatim code_snippet from the diff; return {{"findings": []}} only for trivial docs/typo-only updates. Return JSON only, following the schema in the system message."""
 
 
 def _generate_finding_id(file_path: str, title: str, index: int) -> str:

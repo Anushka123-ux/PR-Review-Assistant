@@ -97,7 +97,7 @@ async def fetch_pr_details(owner: str, repo: str, pull_number: int) -> Dict[str,
     warnings: List[str] = []
 
     try:
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
             # 1. Fetch main PR object
             pr_response = await client.get(base_url, headers=headers)
             if pr_response.status_code == 404:

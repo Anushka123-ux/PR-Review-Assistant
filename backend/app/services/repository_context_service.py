@@ -71,7 +71,7 @@ class RepositoryContextService:
         url = f"https://api.github.com/repos/{self.owner}/{self.repo}/contents/{file_path}?ref={ref}"
 
         try:
-            async with httpx.AsyncClient(timeout=GITHUB_API_TIMEOUT) as client:
+            async with httpx.AsyncClient(timeout=GITHUB_API_TIMEOUT, follow_redirects=True) as client:
                 response = await client.get(url, headers=self._get_headers())
                 if response.status_code == 200:
                     content = response.text

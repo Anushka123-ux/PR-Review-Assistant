@@ -43,9 +43,11 @@ async def test_secondary_failure_is_reported_and_files_are_paginated(monkeypatch
     first_file = {"filename": "a.py", "status": "modified"}
     second_file = {"filename": "b.py", "status": "added"}
 
+    captured_client_kwargs = {}
+
     class Client:
         def __init__(self, *args, **kwargs):
-            pass
+            captured_client_kwargs.update(kwargs)
 
         async def __aenter__(self):
             return self
@@ -71,6 +73,8 @@ async def test_secondary_failure_is_reported_and_files_are_paginated(monkeypatch
     monkeypatch.setattr(httpx, "AsyncClient", Client)
 
     result = await fetch_pr_details("owner", "repo", 1)
+
+    assert captured_client_kwargs.get("follow_redirects") is True
 
     assert result["pr"] == pr_payload
     assert len(result["files"]) == 101

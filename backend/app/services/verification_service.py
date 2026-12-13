@@ -19,6 +19,7 @@ deterministically proven invalid.
 """
 
 import logging
+import re
 from typing import Any, Callable, Dict, List, Optional
 
 from app.config import GROQ_API_KEY, GEMINI_API_KEY
@@ -51,6 +52,22 @@ class HardVerificationResult:
         self.passed = passed
         self.reason = reason
         self.details = details
+
+
+def _normalize_code_lines(text: str, strip_diff_markers: bool = False) -> List[str]:
+    """Normalize line endings, optional diff +/- markers, and whitespace."""
+    normalized_lines: List[str] = []
+    for raw_line in str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = raw_line.strip()
+        if strip_diff_markers:
+            if line.startswith(("+++", "---", "@@")):
+                continue
+            if line.startswith(("+", "-")) and not line.startswith(("++", "--")):
+                line = line[1:].strip()
+        line = re.sub(r"[ \t]+", " ", line).strip()
+        if line:
+            normalized_lines.append(line)
+    return normalized_lines
 
 
 def hard_verify_finding(
@@ -125,43 +142,53 @@ def hard_verify_finding(
 
     # Check 4: Code snippet verification (if snippet provided and file content available)
     if finding.code_snippet and repo_context.get("file_content"):
-        snippet = finding.code_snippet.strip()
-        file_content = repo_context["file_content"]
-
-        # Also check diff patches for the snippet
-        diff_patch = ""
-        for f in diff_files:
-            if f.get("filename") == file_path:
-                diff_patch = f.get("patch", "") or ""
-                break
-
-        # Check if snippet appears in file content OR in the diff patch
-        # We normalize whitespace for comparison to handle minor formatting differences
-        normalized_snippet = " ".join(snippet.split())
-        normalized_content = " ".join(file_content.split())
-        normalized_patch = " ".join(diff_patch.split())
-
-        snippet_found = (
-            normalized_snippet in normalized_content
-            or normalized_snippet in normalized_patch
-            or snippet in file_content
-            or snippet in diff_patch
+        snippet_lines = _normalize_code_lines(
+            finding.code_snippet, strip_diff_markers=True
         )
+        if snippet_lines:
+            file_content = repo_context["file_content"]
 
-        if not snippet_found and len(snippet) > 20:
-            # For longer snippets, check if key parts match
-            snippet_lines = [l.strip() for l in snippet.split("\n") if l.strip()]
-            matched_lines = sum(
-                1 for line in snippet_lines
-                if line in file_content or line in diff_patch
+            diff_patch = ""
+            for f in diff_files:
+                if f.get("filename") == file_path:
+                    diff_patch = f.get("patch", "") or ""
+                    break
+
+            raw_file_lines = (
+                file_content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
             )
-            # If less than 30% of lines match, the snippet is likely fabricated
-            if len(snippet_lines) > 0 and matched_lines / len(snippet_lines) < 0.3:
+            if finding.line_start is not None:
+                start_line = max(1, finding.line_start - 25)
+                end_line = min(
+                    len(raw_file_lines),
+                    (finding.line_end or finding.line_start) + 25,
+                )
+                scoped_file_text = "\n".join(raw_file_lines[start_line - 1:end_line])
+            else:
+                scoped_file_text = file_content
+
+            normalized_snippet = "\n".join(snippet_lines)
+            normalized_scoped_content = "\n".join(
+                _normalize_code_lines(scoped_file_text, strip_diff_markers=False)
+            )
+            normalized_patch = "\n".join(
+                _normalize_code_lines(diff_patch, strip_diff_markers=True)
+            )
+
+            snippet_found = normalized_snippet in normalized_scoped_content or (
+                finding.line_start is None
+                and bool(normalized_patch)
+                and normalized_snippet in normalized_patch
+            )
+
+            if not snippet_found:
                 return HardVerificationResult(
                     passed=False,
                     reason="REFUTED: Code snippet does not match source",
-                    details=f"The code snippet in the finding does not appear in the actual file or diff. "
-                            f"Only {matched_lines}/{len(snippet_lines)} lines matched."
+                    details=(
+                        "The normalized code snippet in the finding does not appear "
+                        "near the cited line range in the source file."
+                    ),
                 )
 
     # All checks passed

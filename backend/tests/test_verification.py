@@ -143,3 +143,126 @@ def test_parse_llm_verification_insufficient_evidence():
     assert result is not None
     assert result.verdict == VerificationStatus.INSUFFICIENT_EVIDENCE
     assert "middleware" in result.missing_context
+
+
+@pytest.mark.asyncio
+async def test_hard_verify_accepts_diff_prefixed_indented_snippet_as_supported(monkeypatch):
+    """A valid snippet with leading + diff markers and different indentation passes hard_verify as SUPPORTED."""
+    from unittest.mock import AsyncMock, MagicMock
+    from app.graph import workflow as workflow_module
+
+    source_file = (
+        "def authenticate(token):\n"
+        "    if not token:\n"
+        "        return None\n"
+        "    return decode_jwt(token)\n"
+    )
+    finding = Finding(
+        findingId="F-DIFF-1",
+        title="Missing expiry validation",
+        description="decode_jwt is called without verifying exp.",
+        severity=FindingSeverity.HIGH,
+        category=FindingCategory.SECURITY,
+        filePath="src/auth.py",
+        lineStart=2,
+        lineEnd=4,
+        codeSnippet="+  if   not token:\r\n+\r\n+\t\treturn  None\r\n+    return decode_jwt(token)\r\n",
+    )
+
+    fake_ctx_service = MagicMock()
+    fake_ctx_service.get_context_for_finding = AsyncMock(
+        return_value={
+            "file_exists": True,
+            "total_lines": 4,
+            "file_content": source_file,
+        }
+    )
+    fake_ctx_service.format_context_for_llm = MagicMock(return_value=source_file)
+    monkeypatch.setattr(
+        workflow_module,
+        "RepositoryContextService",
+        MagicMock(return_value=fake_ctx_service),
+    )
+
+    res = hard_verify_finding(
+        finding,
+        {"file_exists": True, "total_lines": 4, "file_content": source_file},
+        [{"filename": "src/auth.py", "patch": "@@ -1,4 +1,4 @@"}],
+    )
+    assert res.passed is True
+
+    workflow_result = await workflow_module.run_verification_workflow(
+        owner="owner",
+        repo="repo",
+        base_sha="a" * 40,
+        head_sha="b" * 40,
+        pr_metadata={},
+        diff_files=[{"filename": "src/auth.py", "patch": "@@ -1,4 +1,4 @@"}],
+        diff_text="+return decode_jwt(token)",
+        initial_findings=[finding],
+    )
+    assert len(workflow_result["verified_findings"]) == 1
+    assert workflow_result["verified_findings"][0]["verificationStatus"] == "SUPPORTED"
+    assert workflow_result["refuted_findings"] == []
+
+
+@pytest.mark.asyncio
+async def test_hard_verify_rejects_fabricated_snippet_as_refuted(monkeypatch):
+    """A genuinely fabricated snippet still fails hard_verify and is marked REFUTED."""
+    from unittest.mock import AsyncMock, MagicMock
+    from app.graph import workflow as workflow_module
+
+    source_file = (
+        "def authenticate(token):\n"
+        "    if not token:\n"
+        "        return None\n"
+        "    return decode_jwt(token)\n"
+    )
+    finding = Finding(
+        findingId="F-FAB-1",
+        title="Fabricated SQL call",
+        description="Claims raw SQL is executed here.",
+        severity=FindingSeverity.CRITICAL,
+        category=FindingCategory.SECURITY,
+        filePath="src/auth.py",
+        lineStart=2,
+        lineEnd=4,
+        codeSnippet="+ cursor.execute(f'SELECT * FROM users WHERE token={token}')",
+    )
+
+    fake_ctx_service = MagicMock()
+    fake_ctx_service.get_context_for_finding = AsyncMock(
+        return_value={
+            "file_exists": True,
+            "total_lines": 4,
+            "file_content": source_file,
+        }
+    )
+    fake_ctx_service.format_context_for_llm = MagicMock(return_value=source_file)
+    monkeypatch.setattr(
+        workflow_module,
+        "RepositoryContextService",
+        MagicMock(return_value=fake_ctx_service),
+    )
+
+    res = hard_verify_finding(
+        finding,
+        {"file_exists": True, "total_lines": 4, "file_content": source_file},
+        [{"filename": "src/auth.py", "patch": "@@ -1,4 +1,4 @@"}],
+    )
+    assert res.passed is False
+    assert "REFUTED" in res.reason
+
+    workflow_result = await workflow_module.run_verification_workflow(
+        owner="owner",
+        repo="repo",
+        base_sha="a" * 40,
+        head_sha="b" * 40,
+        pr_metadata={},
+        diff_files=[{"filename": "src/auth.py", "patch": "@@ -1,4 +1,4 @@"}],
+        diff_text="+return decode_jwt(token)",
+        initial_findings=[finding],
+    )
+    assert workflow_result["verified_findings"] == []
+    assert len(workflow_result["refuted_findings"]) == 1
+    assert workflow_result["refuted_findings"][0]["verificationStatus"] == "REFUTED"

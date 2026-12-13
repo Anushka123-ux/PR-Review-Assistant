@@ -144,3 +144,23 @@ async def test_attempt_findings_provider_logs_first_600_chars_when_zero_parsed(m
     assert "Gemini returned 0 valid findings; raw response (first 600 chars):" in caplog.text
     assert "x" * 100 in caplog.text
     assert "x" * 605 not in caplog.text
+
+
+def test_build_analysis_prompt_formats_cleanly_without_value_error():
+    prompt = agent._build_analysis_prompt(
+        title="Fix token expiry check",
+        body="Ensures expired tokens are rejected.",
+        author="developer",
+        repo_name="owner/repo",
+        pr_number=42,
+        commits=["fix: check exp claim"],
+        files=[{"filename": "src/auth.py", "status": "modified", "additions": 3, "deletions": 1}],
+        diff_text="@@ -10,1 +10,3 @@\n+if expired: raise ValueError('expired')",
+        lines_added=3,
+        lines_removed=1,
+    )
+
+    assert "Repository: owner/repo" in prompt
+    assert "PR #42: Fix token expiry check" in prompt
+    assert "src/auth.py" in prompt
+    assert '{"findings": []}' in prompt

@@ -25,16 +25,19 @@ export default function VerificationSummaryCard({
     verificationStatus ||
     "Verification unavailable";
 
+  const totalFindings = verifiedCount + refutedCount + uncertainCount;
+  const badgeLabel =
+    totalFindings === 0 && (!analysisMode || analysisMode === "ai_unverified")
+      ? "NO FINDINGS"
+      : analysisMode
+        ? analysisMode.replaceAll("_", " ")
+        : null;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] font-mono text-[#b4b4b4]">{statusText}</p>
-        {analysisMode && (
-          <AxiomTag
-            label={analysisMode.replaceAll("_", " ")}
-            tone="default"
-          />
-        )}
+        {badgeLabel && <AxiomTag label={badgeLabel} tone="default" />}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
         <div className="p-6 rounded-[2px] bg-[#191919] border border-[#202020]">
