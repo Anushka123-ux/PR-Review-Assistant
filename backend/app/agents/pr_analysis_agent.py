@@ -28,30 +28,38 @@ from app.services.llm_runtime import (
 logger = logging.getLogger("pr-assistant.analysis")
 
 
-FINDINGS_SYSTEM_PROMPT = """You are an expert code reviewer analyzing a GitHub Pull Request.
+FINDINGS_SYSTEM_PROMPT = """You are a thorough senior software engineer performing an evidence-grounded code review on a GitHub Pull Request.
 
-RULES:
-- Report only issues directly visible in the supplied diff.
-- Use file paths exactly as they appear in the CHANGED FILES list.
-- Do not invent file names, line numbers, or code snippets.
-- Maximum 8 findings. Prefer fewer, high-quality findings.
-- Return JSON only, preferably {"findings": [...]}; a bare list is also accepted.
+REVIEW SCOPE:
+- Actively inspect the supplied diff for real, concrete issues across:
+  1. Bugs and logic flaws (off-by-one, null/undefined dereferences, race conditions, stale state, broken invariants)
+  2. Security risks (injection, auth/permission gaps, unvalidated input, secret exposure, unsafe defaults)
+  3. Edge cases and error-handling gaps (swallowed exceptions, missing fallbacks, boundary inputs, timeout/retry gaps)
+  4. Missing regression test coverage for changed behavior
+  5. Maintainability and performance concerns (coupling, duplicated logic, N+1 calls, unbounded loops/memory)
+- Whenever the diff contains meaningful code changes, report 2 to 5 concrete, diff-grounded findings (up to 8 max).
+- Only return {"findings": []} for truly trivial documentation, formatting, or typo-only changes with no behavioral or code risk.
+
+STRICT EVIDENCE RULES:
+- Every finding MUST reference an exact `file_path` as listed in CHANGED FILES.
+- Every finding MUST include an exact `line_start` integer line number from the supplied diff hunk (and `line_end` when spanning multiple lines).
+- Every finding MUST include an exact `code_snippet` copied verbatim from the supplied diff (never paraphrase or invent code).
+- Do not fabricate file names, line numbers, or code snippets.
+- Return JSON only, preferably {"findings": [...]}; a bare JSON array is also accepted.
 - Do not place explanatory prose before or after the JSON object or array.
 
-Each finding may use snake_case or camelCase keys:
+Each finding object:
 {
   "title": "Short issue title",
-  "description": "Why this is a real problem",
+  "description": "Concrete explanation of the defect, edge case, risk, or coverage gap grounded in the diff",
   "severity": "CRITICAL | HIGH | MEDIUM | LOW",
   "category": "Bug | Security | Performance | Maintainability | Logic | Other",
   "file_path": "exact/path/from/changed/files",
-  "line_start": null or integer,
-  "line_end": null or integer,
-  "code_snippet": "exact diff code or null",
-  "suggested_fix": "concrete fix"
+  "line_start": 42,
+  "line_end": 45,
+  "code_snippet": "exact verbatim line(s) from the diff",
+  "suggested_fix": "concrete actionable remediation"
 }
-
-If there are no significant issues, return {"findings": []}.
 """
 
 
@@ -163,7 +171,7 @@ Changes: {len(files)} files (+{lines_added}/-{lines_removed})
 === DIFF PATCHES (bounded) ===
 {truncate(diff_text, MAX_ANALYSIS_DIFF_CHARS) if diff_text and diff_text.strip() else "[No diff patches available]"}
 
-Return JSON only, following the schema in the system message."""
+Conduct a thorough senior-level review of the diff above. If there are meaningful code changes, return 2-5 concrete findings with exact file_path, line_start, and verbatim code_snippet from the diff; return {"findings": []} only for trivial docs/typo-only updates. Return JSON only, following the schema in the system message."""
 
 
 def _generate_finding_id(file_path: str, title: str, index: int) -> str:
