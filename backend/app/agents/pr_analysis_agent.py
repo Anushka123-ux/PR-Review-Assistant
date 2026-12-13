@@ -8,12 +8,13 @@ in the PR and contain a title and description.
 """
 
 import hashlib
+import json
 import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from app.config import GROQ_API_KEY, GEMINI_API_KEY
+from app.config import GROQ_API_KEY, GEMINI_API_KEY, redact_secrets
 from app.models import Finding, VerificationStatus
 from app.services.llm_runtime import (
     FINDINGS_MAX_OUTPUT_TOKENS,
@@ -54,19 +55,25 @@ If there are no significant issues, return {"findings": []}.
 """
 
 
-FILE_KEYS = ("file_path", "filePath", "filename", "file", "path")
-TITLE_KEYS = ("title", "name", "issue", "summary")
+FILE_KEYS = ("file_path", "filePath", "filepath", "filename", "file_name", "file", "path", "location")
+TITLE_KEYS = ("title", "name", "issue", "issue_title", "heading", "summary")
 DESCRIPTION_KEYS = (
-    "description", "details", "explanation", "why", "body",
-    "message", "problem", "reason",
+    "description", "issue_description", "details", "explanation", "why", "body",
+    "message", "problem", "reason", "impact",
 )
-SEVERITY_KEYS = ("severity", "level")
-CATEGORY_KEYS = ("category", "type")
-LINE_START_KEYS = ("line_start", "lineStart", "startLine", "line", "line_number")
-LINE_END_KEYS = ("line_end", "lineEnd", "endLine")
-SNIPPET_KEYS = ("code_snippet", "codeSnippet", "snippet", "code")
-FIX_KEYS = ("suggested_fix", "suggestedFix", "fix", "recommendation")
-FINDING_CONTAINER_KEYS = ("findings", "issues", "results", "items", "reviewComments")
+SEVERITY_KEYS = ("severity", "level", "priority", "risk_level", "riskLevel")
+CATEGORY_KEYS = ("category", "type", "issue_type", "issueType", "kind")
+LINE_START_KEYS = (
+    "line_start", "lineStart", "startLine", "start_line",
+    "line", "line_number", "lineNumber", "lines",
+)
+LINE_END_KEYS = ("line_end", "lineEnd", "endLine", "end_line")
+SNIPPET_KEYS = ("code_snippet", "codeSnippet", "snippet", "code", "offending_code", "offendingCode")
+FIX_KEYS = ("suggested_fix", "suggestedFix", "fix", "recommendation", "remediation", "solution")
+FINDING_CONTAINER_KEYS = (
+    "findings", "issues", "results", "items", "reviewComments", "review_comments",
+    "code_issues", "bugs", "errors",
+)
 MAX_FINDINGS = 8
 
 STATUS_GENERATED = "generated"
@@ -185,7 +192,28 @@ def _first_value(item: Dict[str, Any], keys: tuple[str, ...]) -> Any:
     for key in keys:
         if key in item and item[key] not in (None, ""):
             return item[key]
+    lowered_map = {str(k).strip().lower(): v for k, v in item.items()}
+    for key in keys:
+        val = lowered_map.get(key.lower())
+        if val not in (None, ""):
+            return val
     return None
+
+
+def _coerce_finding_dict(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Coerce common minor LLM key/value mismatches before Pydantic validation."""
+    coerced = dict(item)
+    line_start = _first_value(coerced, LINE_START_KEYS)
+    line_end = _first_value(coerced, LINE_END_KEYS)
+
+    # Handle range strings like "14-18" or "L14-L18" in line/lines/line_start
+    if isinstance(line_start, str):
+        range_match = re.match(r"^\s*L?(\d+)\s*[-–]\s*L?(\d+)\s*$", line_start, re.IGNORECASE)
+        if range_match:
+            coerced["line_start"] = int(range_match.group(1))
+            if line_end in (None, ""):
+                coerced["line_end"] = int(range_match.group(2))
+    return coerced
 
 
 def _normalize_path(path: Any, valid_filenames: List[str]) -> Optional[str]:
@@ -227,6 +255,10 @@ def _normalize_path(path: Any, valid_filenames: List[str]) -> Optional[str]:
 def _as_optional_int(value: Any) -> Optional[int]:
     if value in (None, ""):
         return None
+    if isinstance(value, str):
+        cleaned = re.sub(r"^\s*L", "", value.strip(), flags=re.IGNORECASE)
+        match = re.match(r"^(\d+)", cleaned)
+        value = match.group(1) if match else cleaned
     try:
         number = int(value)
     except (TypeError, ValueError):
@@ -236,43 +268,87 @@ def _as_optional_int(value: Any) -> Optional[int]:
 
 def _validate_category(category: Any) -> str:
     mapping = {
-        "bug": "Bug", "security": "Security", "performance": "Performance",
-        "maintainability": "Maintainability", "logic": "Logic",
+        "bug": "Bug",
+        "defect": "Bug",
+        "error": "Bug",
+        "security": "Security",
+        "vulnerability": "Security",
+        "auth": "Security",
+        "performance": "Performance",
+        "perf": "Performance",
+        "maintainability": "Maintainability",
+        "style": "Maintainability",
+        "readability": "Maintainability",
+        "refactor": "Maintainability",
+        "logic": "Logic",
+        "correctness": "Logic",
     }
     value = str(category or "").strip().lower()
     return mapping.get(value, "Other")
 
 
 def _validate_severity(severity: Any) -> str:
+    mapping = {
+        "CRITICAL": "CRITICAL",
+        "HIGH": "HIGH",
+        "MAJOR": "HIGH",
+        "ERROR": "HIGH",
+        "MEDIUM": "MEDIUM",
+        "MODERATE": "MEDIUM",
+        "WARN": "MEDIUM",
+        "WARNING": "MEDIUM",
+        "LOW": "LOW",
+        "MINOR": "LOW",
+        "INFO": "LOW",
+        "NIT": "LOW",
+    }
     value = str(severity or "").strip().upper()
-    return value if value in {"CRITICAL", "HIGH", "MEDIUM", "LOW"} else "MEDIUM"
+    return mapping.get(value, "MEDIUM")
+
+
+def _unwrap_raw_payload(raw: Any) -> Any:
+    """Parse string payloads (including markdown-fenced JSON) into dict/list."""
+    if isinstance(raw, str):
+        parsed = extract_json(raw)
+        return parsed if parsed is not None else raw
+    return raw
 
 
 def _raw_finding_items(raw: Any) -> List[Any]:
     """Return raw candidate items before dict filtering, for diagnostics."""
+    raw = _unwrap_raw_payload(raw)
     if isinstance(raw, list):
         return raw
     if isinstance(raw, dict):
+        lowered = {str(k).strip().lower(): v for k, v in raw.items()}
         for key in FINDING_CONTAINER_KEYS:
-            value = raw.get(key)
+            value = raw.get(key) if key in raw else lowered.get(key.lower())
             if isinstance(value, list):
                 return value
+        if isinstance(raw.get("data"), dict):
+            nested = _raw_finding_items(raw["data"])
+            if nested:
+                return nested
         # A single finding object is still usable.
-        if any(key in raw for key in TITLE_KEYS):
+        if any(key in raw or key.lower() in lowered for key in TITLE_KEYS):
             return [raw]
     return []
 
 
 def _container_state(raw: Any) -> tuple[bool, bool]:
     """Return ``(container_found, empty_container)`` for a provider payload."""
+    raw = _unwrap_raw_payload(raw)
     if isinstance(raw, list):
         return True, len(raw) == 0
     if isinstance(raw, dict):
+        lowered = {str(k).strip().lower(): v for k, v in raw.items()}
         for key in FINDING_CONTAINER_KEYS:
-            value = raw.get(key)
+            value = raw.get(key) if key in raw else lowered.get(key.lower())
             if isinstance(value, list):
                 return True, len(value) == 0
-        if any(key in raw for key in TITLE_KEYS):
+        if isinstance(raw.get("data"), dict):
+            return _container_state(raw["data"])
+        if any(key in raw or key.lower() in lowered for key in TITLE_KEYS):
             return True, False
     return False, False
 
@@ -304,12 +380,13 @@ def _parse_findings_with_diagnostics(
     findings: List[Finding] = []
     seen_ids: set[str] = set()
 
-    for item in candidate_items:
-        if not isinstance(item, dict):
+    for raw_item in candidate_items:
+        if not isinstance(raw_item, dict):
             diagnostics.record_skip("finding entry was not a JSON object")
             logger.warning("Skipping finding: entry was not a JSON object")
             continue
 
+        item = _coerce_finding_dict(raw_item)
         raw_path = _first_value(item, FILE_KEYS)
         file_path = _normalize_path(raw_path, valid_filenames)
         title = str(_first_value(item, TITLE_KEYS) or "").strip()
@@ -423,6 +500,17 @@ async def _attempt_findings_provider(
     logger.info("Generated raw findings using %s", label)
     findings, diagnostics = _parse_findings_with_diagnostics(raw_result, valid_filenames)
     logger.info("Parsed %s valid findings from %s response", len(findings), label)
+
+    if len(findings) == 0:
+        if isinstance(raw_result, (dict, list)):
+            raw_preview = json.dumps(raw_result, ensure_ascii=False)
+        else:
+            raw_preview = str(raw_result)
+        logger.warning(
+            "%s returned 0 valid findings; raw response (first 600 chars): %s",
+            label,
+            redact_secrets(raw_preview)[:600],
+        )
 
     if findings:
         warning = None

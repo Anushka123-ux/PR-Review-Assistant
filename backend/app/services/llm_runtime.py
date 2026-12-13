@@ -124,7 +124,7 @@ def extract_json(text: Any) -> Optional[Any]:
 
     cleaned = str(text).strip()
     if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*```$", "", cleaned)
         cleaned = cleaned.strip()
 
@@ -132,6 +132,17 @@ def extract_json(text: Any) -> Optional[Any]:
         return json.loads(cleaned)
     except (json.JSONDecodeError, TypeError):
         pass
+
+    # If the response contains a fenced JSON block after prose, try each
+    # fenced block before scanning the raw surrounding text.
+    for match in re.finditer(r"```(?:json)?\s*([\s\S]*?)\s*```", cleaned, re.IGNORECASE):
+        fenced = match.group(1).strip()
+        if not fenced:
+            continue
+        try:
+            return json.loads(fenced)
+        except (json.JSONDecodeError, TypeError):
+            pass
 
     candidates: list[tuple[int, int, Any]] = []
     in_string = False
@@ -445,12 +456,19 @@ async def call_gemini(
     if not GEMINI_API_KEY:
         return None
 
-    config: dict[str, Any] = {
+    config_kwargs: dict[str, Any] = {
         "response_mime_type": "application/json",
         "system_instruction": system_prompt,
     }
     if max_tokens:
-        config["max_output_tokens"] = max_tokens
+        config_kwargs["max_output_tokens"] = max_tokens
+
+    try:
+        from google.genai import types
+
+        sdk_config: Any = types.GenerateContentConfig(**config_kwargs)
+    except Exception:
+        sdk_config = config_kwargs
 
     try:
         client = _build_gemini_client()
@@ -468,7 +486,7 @@ async def call_gemini(
                         client.models.generate_content,
                         model=GEMINI_MODEL,
                         contents=user_prompt,
-                        config=config,
+                        config=sdk_config,
                     ),
                     timeout=LLM_TIMEOUT_SECONDS,
                 )
@@ -484,11 +502,12 @@ async def call_gemini(
                 usage = getattr(response, "usage_metadata", None)
                 logger.warning(
                     "Gemini SDK response was not usable (content_chars=%s, finish_reason=%s, "
-                    "output_tokens=%s, thought_tokens=%s); trying REST fallback",
+                    "output_tokens=%s, thought_tokens=%s, raw_preview=%r); trying REST fallback",
                     len(str(text or "")),
                     getattr(candidate, "finish_reason", None),
                     getattr(usage, "total_output_tokens", None),
                     getattr(usage, "thoughts_token_count", None),
+                    redact_secrets(str(text or ""))[:600],
                 )
                 break
             except asyncio.TimeoutError:
@@ -546,11 +565,12 @@ async def call_gemini(
                 usage = data.get("usageMetadata") or {}
                 logger.warning(
                     "Gemini REST response was not usable (content_chars=%s, finish_reason=%s, "
-                    "output_tokens=%s, thought_tokens=%s)",
+                    "output_tokens=%s, thought_tokens=%s, raw_preview=%r)",
                     len(str(text or "")),
                     candidate.get("finishReason"),
                     usage.get("candidatesTokenCount"),
                     usage.get("thoughtsTokenCount"),
+                    redact_secrets(str(text or ""))[:600],
                 )
                 return None
 

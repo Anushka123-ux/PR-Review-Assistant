@@ -501,6 +501,36 @@ async def test_gemini_sdk_internal_retries_are_disabled(monkeypatch):
     assert retry_options.attempts == 1
 
 
+@pytest.mark.asyncio
+async def test_gemini_sdk_passes_generate_content_config_with_json_mime_type(monkeypatch):
+    from google.genai import types
+
+    captured = {}
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(
+                text='{"findings":[]}', candidates=[], usage_metadata=None
+            )
+
+    monkeypatch.setattr(llm_runtime, "GEMINI_API_KEY", "fake-key")
+    monkeypatch.setattr(
+        llm_runtime,
+        "_build_gemini_client",
+        lambda: SimpleNamespace(models=FakeModels()),
+    )
+
+    result = await llm_runtime.call_gemini(
+        "system", "user", parse_fn=llm_runtime.extract_json, max_tokens=1200
+    )
+
+    assert result == {"findings": []}
+    assert isinstance(captured["config"], types.GenerateContentConfig)
+    assert captured["config"].response_mime_type == "application/json"
+    assert captured["config"].max_output_tokens == 1200
+
+
 def _verification_finding() -> Finding:
     return Finding(
         findingId="F-1",
